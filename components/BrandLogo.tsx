@@ -20,7 +20,7 @@ export function BrandLogo({
   const image = specific || theme.logoUrl || fallbackImage || ""
 
   if (image) {
-    return <img src={image} alt={brandName} className={className || "max-h-16 max-w-[180px] object-contain"} />
+    return <img src={image} alt={brandName} className={className || "max-h-24 max-w-[240px] object-contain"} />
   }
 
   return (

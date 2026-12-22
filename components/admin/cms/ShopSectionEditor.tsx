@@ -19,6 +19,7 @@ const productSources = { new:"Newest", featured:"Trending", bestsellers:"Best se
 const menus = { catalog:"Category menu", pages:"Pages menu" }
 const icons = { truck:"Delivery", gift:"Gift", shield:"Protection", support:"Support" }
 const tones = { teal:"Teal", honey:"Honey", rose:"Rose", green:"Green", peach:"Peach" }
+const shortcutTones = { mint:"Mint", lemon:"Lemon", lilac:"Lilac", peach:"Peach", blush:"Blush", cream:"Cream" }
 
 function ShopSectionEditor({ definition, value, onChange }: EditorProps & {definition: Definition}) {
   const { type, name, fields, entries } = definition
@@ -41,7 +42,7 @@ function ShopSectionEditor({ definition, value, onChange }: EditorProps & {defin
         const change = (v: string) => update({...data,[key]:v})
         const text = data[key] ?? ""
         const options: Record<string,string> | undefined = key === "source" ? type === "header" ? menus : productSources
-          : key === "category" ? categories : key === "icon" ? icons : key === "tone" ? tones : undefined
+          : key === "category" ? categories : key === "icon" ? icons : key === "tone" ? type === "shortcuts" ? shortcutTones : tones : undefined
         if (key === "image") return <div key={key} className="space-y-2">
           <ImageUploader value={text} onChange={change} />
           <Input value={text} aria-label="Image URL" placeholder="Image URL" onChange={e => change(e.target.value)} />
@@ -50,7 +51,12 @@ function ShopSectionEditor({ definition, value, onChange }: EditorProps & {defin
         return <label key={key} className={`space-y-2 text-sm font-medium ${key === "body" ? "sm:col-span-2" : ""}`}>
           <span>{type === "header" && key === "label" ? "Logo subtitle"
             : type === "testimonials" && key === "eyebrow" ? "Heading when there are no reviews"
-            : type === "newsletter" && key === "eyebrow" ? "Email placeholder" : labels[key]}</span>
+            : type === "newsletter" && key === "eyebrow" ? "Email placeholder"
+            : type === "shortcuts" && key === "title" ? "Card label"
+            : type === "shortcuts" && key === "label" ? "Badge"
+            : type === "shortcuts" && key === "tone" ? "Card colour"
+            : type === "shortcuts" && key === "image" ? "Icon"
+            : labels[key]}</span>
           {options ? <select className="block w-full rounded-md border bg-background px-3 py-2" value={text} onChange={e => change(e.target.value)}>
             <option value="">Select…</option>
             {text && !options[text] && <option value={text}>{text}</option>}
@@ -91,7 +97,7 @@ function editors(definitions: Definition[]) {
 export const homeSections = editors([
   {type:"hero",name:"Hero carousel",fields:["title","image"],entries:["eyebrow","title","image","description","label","url"]},
   {type:"socials",name:"Hero social links",fields:[],entries:["title","url"]},
-  {type:"shortcuts",name:"Category icons",fields:["title"],entries:["category","image"]},
+  {type:"shortcuts",name:"Category icons",fields:["title"],entries:["title","category","image","tone","label"]},
   {type:"campaigns",name:"Campaign tiles",fields:[],entries:["title","eyebrow","image","label","url","tone"]},
   {type:"featured",name:"Product carousel",fields:["title","description","source"]},
   {type:"collections",name:"Product tabs",fields:["title","description","image"],entries:["title","source"]},

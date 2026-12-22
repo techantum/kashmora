@@ -17,10 +17,11 @@ function Hero({ section, socials }: { section: ShopSection; socials?: ShopSectio
   const start = useRef(0)
   const slides = section.items.filter(s => s.title && s.image)
   const slide = slides[index] ?? slides[0]
+  const total = String(slides.length).padStart(2, "0")
   useEffect(() => {
     if (slides.length < 2 || paused) return
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
-    const timer = window.setInterval(() => setIndex(i => (i + 1) % slides.length), 5200)
+    const timer = window.setInterval(() => setIndex(i => (i + 1) % slides.length), 5600)
     return () => window.clearInterval(timer)
   }, [paused, slides.length])
   if (!slide) return null
@@ -35,54 +36,79 @@ function Hero({ section, socials }: { section: ShopSection; socials?: ShopSectio
       if (Math.abs(dx) > 60) setIndex(i => (i + slides.length - Math.sign(dx)) % slides.length)
     }}>
     <div className="shop-hero-copy" aria-live="polite">
-      {section.image && <img className="shop-paint" src={section.image} alt="" />}
-      <div key={index}>
-        {slide.eyebrow && <p>{slide.eyebrow}</p>}
+      {slides.length > 1 && <div className="shop-pagination" aria-hidden={false}>
+        <span>{String(index + 1).padStart(2, "0")}</span>
+        <i />
+        <span>{total}</span>
+        <div>
+          {slides.map((s,i) => <button key={i} aria-pressed={index === i} aria-label={`Show slide ${i+1}: ${s.title}`} onClick={() => setIndex(i)}>{String(i+1).padStart(2,"0")}</button>)}
+        </div>
+      </div>}
+      <div className="shop-hero-copy-inner" key={index}>
+        {slide.eyebrow && <p className="shop-hero-script">{slide.eyebrow}</p>}
         <h1>{slide.title}</h1>
+        {slide.description && <p className="shop-hero-desc">{slide.description}</p>}
         <Action item={slide} />
       </div>
     </div>
-    <div className="shop-hero-photo">
-      {slides.map((item, i) => (
-        <img
-          key={item.image}
-          src={item.image}
-          alt={i === index ? item.description || item.title || "" : ""}
-          className={i === index ? "is-active" : ""}
-          fetchPriority={i === 0 ? "high" : "low"}
-        />
-      ))}
+    <div className="shop-hero-stage">
+      {section.title && <p className="shop-hero-collection">{section.title}</p>}
+      <div className="shop-hero-hang">
+        {slides.map((item, i) => (
+          <figure key={item.image} className={i === index ? "is-active" : ""}>
+            <img
+              src={item.image}
+              alt={i === index ? item.description || item.title || "" : ""}
+              fetchPriority={i === 0 ? "high" : "low"}
+            />
+          </figure>
+        ))}
+      </div>
+      <div className="shop-social-rail">
+        {socials?.items.map(item => item.url && item.title && <a key={item.title} href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a>)}
+      </div>
     </div>
-    <div className="shop-social-rail">
-      {socials?.items.map(item => item.url && item.title && <a key={item.title} href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a>)}
-    </div>
-    {slides.length > 1 && <div className="shop-pagination">
-      {slides.map((s,i) => <button key={i} aria-pressed={index === i} aria-label={`Show slide ${i+1}: ${s.title}`} onClick={() => setIndex(i)}>{String(i+1).padStart(2,"0")}</button>)}
-    </div>}
   </section>
 }
 
 function Categories({ section, categories, large = false }: { section: ShopSection; categories: ShopCategory[]; large?: boolean }) {
+  if (!large) {
+    const entries = section.items.flatMap(item => {
+      const category = categories.find(c => c.slug === item.category)
+      if (!category) return []
+      const image = item.image || category.icon || category.image
+      const name = item.title || category.name
+      return image && name ? [{ slug: category.slug, image, name, tone: item.tone, badge: item.label }] : []
+    })
+    if (!entries.length) return null
+    return <section className="shop-shortcuts">
+      {section.title && <h2 className="shop-heading">{section.title}</h2>}
+      <div>{entries.map(({ slug, image, name, tone, badge }) => <Link key={slug} href={`/products?category=${encodeURIComponent(slug)}`} data-tone={tone || "mint"}>
+        {badge && <span className="shop-shortcut-badge" data-badge={badge.toLowerCase()}>{badge}</span>}
+        <img loading="lazy" src={image} alt="" />
+        <h3>{name}</h3>
+      </Link>)}</div>
+    </section>
+  }
   const fromCms = section.items.flatMap(item => {
     const category = categories.find(c => c.slug === item.category)
     if (!category) return []
-    const image = (large ? category.image : category.icon) || category.image || category.icon || item.image
+    const image = category.image || category.icon || item.image
     return image ? [{ ...category, image }] : []
   })
   const listed = new Set(fromCms.map(entry => entry.slug))
   const extras = categories.flatMap(category => {
     if (listed.has(category.slug)) return []
-    const image = large ? category.image : category.icon
-    return image ? [{ ...category, image }] : []
+    return category.image ? [{ ...category, image: category.image }] : []
   })
   const entries = fromCms.length || extras.length ? [...fromCms, ...extras] : []
   if (!entries.length) return null
-  return <section className={large ? "shop-special" : "shop-shortcuts"}>
+  return <section className="shop-special">
     {section.title && <h2 className="shop-heading">{section.title}</h2>}
     <div>{entries.map(({slug, image, name, count}) => <Link key={slug} href={`/products?category=${encodeURIComponent(slug)}`}>
       <img loading="lazy" src={image} alt="" />
       <h3>{name}</h3>
-      {large && <span>{count} {count === 1 ? "item" : "items"}</span>}
+      <span>{count} {count === 1 ? "item" : "items"}</span>
     </Link>)}</div>
   </section>
 }

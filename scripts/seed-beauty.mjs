@@ -59,23 +59,31 @@ async function page(slug, title, sections) {
   }
 }
 
-const slide = (title, eyebrow, asset, category) => ({
-  title, eyebrow, image:image(asset), label:"Shop Now", url:browse(category),
+const slide = (title, eyebrow, asset, category, description) => ({
+  title, eyebrow, description, image: asset.startsWith("/") ? asset : image(asset), label:"Buy Now", url:browse(category),
 })
-const campaign = (title, eyebrow, asset, category, tone) => ({...slide(title,eyebrow,asset,category),tone})
+const campaign = (title, eyebrow, asset, category, tone) => ({
+  title, eyebrow, image:image(asset), label:"Shop Now", url:browse(category), tone,
+})
 const article = (title, slug, asset, description, body) => ({
   title, slug, image:image(asset), description, body, author:"{{store_name}} editors",
   date:new Intl.DateTimeFormat("en-US",{ dateStyle:"long" }).format(new Date()),
 })
 const home = {
-  hero: { title:"Beauty collections", image:image("paint"), items:[
-    slide("Skin Care","New Fashions","hero","skin-care"),
-    slide("Makeup","Colour Stories","editorial","makeup"),
-    slide("Cosmetics","Everyday Beauty","makeup","cosmetics"),
+  hero: { title:"Beauty collections", items:[
+    slide("Clean Fresh","Best","/beauty/hero-hang-serum.jpg","skin-care","A fresh ritual of serum, cream and colour for an elite everyday glow."),
+    slide("Soft Glam","Colour","/beauty/hero-hang-makeup.jpg","makeup","Silk, gold and pearl tones styled for a refined evening look."),
+    slide("Pure Glow","Ritual","/beauty/hero-hang-skin.jpg","cosmetics","Crystal, jade and cream textures for a calm luxury routine."),
   ] },
   socials: { items:[] },
-  shortcuts: { items:["mascara","powder","cosmetics","lotion","makeup","lipstick"].map(category =>
-    ({category,image:image(`icon-${category}`)})) },
+  shortcuts: { items:[
+    {title:"Body Care",category:"body-care",image:"/beauty/shortcut-body-care.png",tone:"mint",label:"new"},
+    {title:"Skin Care",category:"skin-care",image:"/beauty/shortcut-skin-care.png",tone:"lemon"},
+    {title:"Lipstick",category:"lipstick",image:"/beauty/shortcut-lipstick.png",tone:"lilac"},
+    {title:"Facial",category:"facial",image:"/beauty/shortcut-facial.png",tone:"peach",label:"sale"},
+    {title:"Makeup",category:"makeup",image:"/beauty/shortcut-makeup.png",tone:"blush"},
+    {title:"Lotion",category:"lotion",image:"/beauty/shortcut-lotion.png",tone:"cream"},
+  ] },
   campaigns: { items:[
     campaign("Face Cream","Daily care","cream","lotion","teal"),
     campaign("Skin & Body Care","Explore the range","mask","body-care","honey"),
@@ -127,7 +135,7 @@ const links = (title, pairs) => ({title,links:pairs.map(([label,url]) => ({label
 async function content() {
   await page("home","Home",{...home})
   await page("header","Header",{
-    header: { label:"Cosmetics",items:[
+    header: { label:"",items:[
       {title:"Home",url:"/"}, {title:"Our Products",url:"/products",source:"catalog"},
       ...["facial","skin-care","body-care"].map(category => ({title:categories[category],category})),
     ] },

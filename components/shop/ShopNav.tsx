@@ -60,8 +60,7 @@ export function ShopNav({ sections, categories, cart, cartOpen, openCart, closeC
         {mobile ? <X /> : <Menu />}
       </button>
       <Link className="shop-logo" href="/" onClick={close}>
-        <BrandLogo fallbackImage={data?.image} textClassName="block max-w-[min(215px,17vw)] truncate text-[clamp(34px,2.7vw,50px)] px-2 pt-2" />
-        {!data?.image && data?.label && <small>{data.label}</small>}
+        <BrandLogo fallbackImage={data?.image} className="shop-logo-image" textClassName="shop-logo-text" />
       </Link>
       <nav className={`shop-links ${mobile ? "is-open" : ""}`} aria-label="Main menu">
         {data?.items.map((item, index) => {

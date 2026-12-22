@@ -60,7 +60,7 @@ export default function Footer({ cmsPayload = {} }: FooterProps) {
     >
       <div className="shop-footer-grid">
         <div>
-          <Link href="/" className="inline-block"><BrandLogo placement="footer" fallbackImage={shopUrl(cmsData.logo)} className="max-h-16 max-w-[180px] object-contain" textClassName="text-3xl text-white" /></Link>
+          <Link href="/" className="inline-block"><BrandLogo placement="footer" fallbackImage={shopUrl(cmsData.logo)} className="shop-footer-logo" textClassName="shop-footer-logo-text" /></Link>
           {text("description") && <p>{text("description")}</p>}
           {text("phone") && <a href={`tel:${text("phone")}`}>{text("phone")}</a>}
           {text("email") && <a href={`mailto:${text("email")}`}>{text("email")}</a>}

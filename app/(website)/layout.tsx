@@ -25,10 +25,10 @@ export default async function WebsiteLayout({
   return (
     <>
       <WebsiteImageFallbackHandler />
-      <SiteLoader boot imageUrl={theme.loaderImageUrl} />
+      <SiteLoader boot imageUrl={theme.loaderImageUrl} fallbackImage={theme.logoUrl} />
       <SiteMotion />
       <Header sections={header} categories={categories} />
-      <main className="flex flex-1 flex-col">
+      <main className="site-shell flex flex-1 flex-col">
         <PageTransition>{children}</PageTransition>
       </main>
       <Footer cmsPayload={footerPayload} />

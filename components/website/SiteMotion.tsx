@@ -41,12 +41,12 @@ export function SiteMotion() {
     }
     const started = performance.now()
     const finish = () => {
-      const wait = Math.max(0, 700 - (performance.now() - started))
+      const wait = Math.max(0, 1500 - (performance.now() - started))
       window.setTimeout(hideBoot, wait)
     }
     if (document.readyState === "complete") finish()
     else window.addEventListener("load", finish, { once: true })
-    const failSafe = window.setTimeout(hideBoot, 2200)
+    const failSafe = window.setTimeout(hideBoot, 2800)
     return () => {
       window.removeEventListener("load", finish)
       window.clearTimeout(failSafe)
@@ -63,7 +63,7 @@ export function SiteMotion() {
       return
     }
     setLoading(true)
-    const timer = window.setTimeout(() => setLoading(false), 720)
+    const timer = window.setTimeout(() => setLoading(false), 1100)
     return () => window.clearTimeout(timer)
   }, [pathname])
 
@@ -149,5 +149,5 @@ export function SiteMotion() {
   }, [pathname])
 
   if (!loading) return null
-  return <SiteLoader imageUrl={theme.loaderImageUrl} />
+  return <SiteLoader imageUrl={theme.loaderImageUrl} fallbackImage={theme.logoUrl} />
 }
