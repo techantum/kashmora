@@ -48,7 +48,7 @@ export default function AdminAttributesPage() {
     <section className="mx-auto max-w-7xl space-y-4">
       <div>
         <h1 className="font-melon text-2xl font-bold text-foreground">Attributes</h1>
-        <p className="text-sm text-muted-foreground">Reusable attribute definitions (size, spice level, …).</p>
+        <p className="text-sm text-muted-foreground">Reusable attribute definitions (size, shade, …).</p>
       </div>
 
       <form

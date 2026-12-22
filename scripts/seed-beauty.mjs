@@ -13,6 +13,11 @@ const categories = {
   mascara: "Mascara", powder: "Powder", cosmetics: "Cosmetics", lotion: "Lotion",
   makeup: "Makeup", lipstick: "Lipstick", facial: "Facial", "skin-care": "Skin Care", "body-care": "Body Care",
 }
+const categoryMedia = {
+  mascara: ["mascara", "icon-mascara"], powder: ["foundation-brush", "icon-powder"], cosmetics: ["cosmetics", "icon-cosmetics"],
+  lotion: ["lotion", "icon-lotion"], makeup: ["makeup", "icon-makeup"], lipstick: ["lip-gloss", "icon-lipstick"],
+  facial: ["spa", "icon-facial"], "skin-care": ["skin-care", "icon-lotion"], "body-care": ["deodorant", "icon-body-care"],
+}
 const products = [
   ["foundation-brush", "Single Foundation Brush", 820, 10, ["powder", "makeup", "cosmetics"], "A compact, densely packed brush for blending foundation and finishing powder."],
   ["brushes", "Professional Makeup Brushes", 389, 0, ["powder", "makeup"], "A collection of brushes for applying powder, blush and eye colour."],
@@ -27,8 +32,11 @@ const products = [
 async function catalog() {
   const ids = new Map()
   for (const [slug, name] of Object.entries(categories)) {
-    await client.query(`INSERT INTO "Category" (id, name, slug, "isActive", "updatedAt")
-      VALUES ($1,$2,$3,true,now()) ON CONFLICT DO NOTHING`, [randomUUID(), name, slug])
+    const [photo, icon] = categoryMedia[slug]
+    await client.query(`INSERT INTO "Category" (id, name, slug, image, icon, "isActive", "updatedAt")
+      VALUES ($1,$2,$3,$4,$5,true,now()) ON CONFLICT DO NOTHING`, [randomUUID(), name, slug, image(photo), image(icon)])
+    await client.query(`UPDATE "Category" SET image=$2, icon=$3, "updatedAt"=now()
+      WHERE slug=$1 AND (image IS NULL OR image='' OR image LIKE '/beauty/%')`, [slug, image(photo), image(icon)])
     const { rows } = await client.query('SELECT id FROM "Category" WHERE slug=$1', [slug])
     ids.set(slug, rows[0].id)
   }

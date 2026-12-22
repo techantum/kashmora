@@ -177,7 +177,7 @@ export default function AdminBulkProductUploadPage() {
   }, [effectiveType, progressStep])
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-6">
+    <div className="mx-auto max-w-4xl space-y-6">
       <div>
         <Link href="/admin/products" className="text-sm text-muted-foreground hover:text-foreground">
           ← Back to products

@@ -1086,6 +1086,19 @@ button:not(:disabled) {
   }
 }
 
+/* Admin / seller dashboard content fills the right pane */
+.dashboard-main {
+  width: 100%;
+  padding: 20px;
+}
+.dashboard-main > :is(section, div, article, main),
+.dashboard-main .site-page > :is(section, div, article, main) {
+  width: 100%;
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+}
+
 /* Responsive Container */
 .container {
   max-width: 1280px;

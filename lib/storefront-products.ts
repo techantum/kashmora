@@ -69,7 +69,7 @@ type ApiProduct = {
   categories?: Array<{ category: { slug: string } }>
 }
 
-/** Served from `public/fallback-product.png` — default when media is missing or fails. */
+/** Served from `public/fallback-product.png` — Kashmora placeholder when media is missing or fails. */
 export const FALLBACK_PRODUCT_IMAGE = "/fallback-product.png"
 
 const DEFAULT_IMAGE = FALLBACK_PRODUCT_IMAGE

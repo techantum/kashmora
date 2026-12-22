@@ -4,7 +4,6 @@ import Header from "@/components/Header"
 import Footer from "@/components/Footer"
 import { PageTransition } from "@/components/animations/PageTransition"
 import { SiteMotion } from "@/components/website/SiteMotion"
-import WebsiteImageFallbackHandler from "@/components/website/WebsiteImageFallbackHandler"
 import { getCmsPageSafe } from "@/src/server/modules/cms/cms.safe"
 import { extractFooterPayloadFromPage } from "@/lib/footer-cms"
 import { getShopCategories, getShopSections } from "@/src/server/modules/site/shop-content"
@@ -24,7 +23,6 @@ export default async function WebsiteLayout({
 
   return (
     <>
-      <WebsiteImageFallbackHandler />
       <SiteLoader boot imageUrl={theme.loaderImageUrl} fallbackImage={theme.logoUrl} />
       <SiteMotion />
       <Header sections={header} categories={categories} />

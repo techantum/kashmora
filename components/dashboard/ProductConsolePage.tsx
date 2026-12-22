@@ -1128,20 +1128,6 @@ export function ProductConsolePage({
               </SelectContent>
             </Select>
 
-            <Select value={filterPreparationType} onValueChange={(value) => setFilterPreparationType(value as "all" | "ready_to_eat" | "ready_to_cook")}>
-              <SelectTrigger className="w-40 rounded-lg border border-border bg-white px-3 py-2 text-sm">
-                <SelectValue placeholder="Filter by Prep Type" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Prep Types</SelectItem>
-                {preparationTypes.map((t) => (
-                  <SelectItem key={t} value={t}>
-                    {t.replace(/_/g, " ")}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
             <Select value={filterStockStatus} onValueChange={(value) => setFilterStockStatus(value as "all" | "in_stock" | "out_of_stock")}>
               <SelectTrigger className="w-40 rounded-lg border border-border bg-white px-3 py-2 text-sm">
                 <SelectValue placeholder="Filter by Stock Status" />
@@ -1328,11 +1314,8 @@ export function ProductConsolePage({
                   )}
 
                   <div className="flex gap-2 flex-wrap">
-                    <Badge label={foodType} />
                     <Badge label={status} />
                     <Badge label={type} />
-                    {preparationType ? <Badge label={preparationType.replace(/_/g, " ")} /> : null}
-                    {spiceLevel ? <Badge label={`Spice Level: ${spiceLevel.replace(/_/g, " ")}`} /> : null}
                   </div>
 
                   <p className="text-sm text-gray-600">
@@ -1738,22 +1721,6 @@ export function ProductConsolePage({
                   className="rounded-lg border border-border px-3 py-2 text-sm"
                   title="Shelf life in months"
                 />
-              </Field>
-              {/* Preparation Type dropdown removed */}
-              {/* spice level */}
-              <Field label="Spice Level" required={status !== "draft"}>
-                <Select value={spiceLevel} onValueChange={(value) => setSpiceLevel(value as "" | "mild" | "medium" | "hot" | "extra_hot")}>
-                  <SelectTrigger className="rounded-lg border border-border px-3 py-2 text-sm">
-                    <SelectValue placeholder="Select spice level" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {spiceLevels.map((item) => (
-                      <SelectItem key={item} value={item}>
-                        {item.replace(/_/g, " ")}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
               </Field>
               <Field label="Thumbnail" required={status !== "draft"}>
                 <ImageUploader

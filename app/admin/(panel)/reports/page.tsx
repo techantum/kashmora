@@ -57,7 +57,6 @@ export default function AdminReportsPage() {
   }, []);
 
   const [from, setFrom] = useState(defaultRange.from);
-  const [prepType, setPrepType] = useState("");
   const [to, setTo] = useState(defaultRange.to);
   const [tags, setTags] = useState<TagRow[]>([]);
 const [tagId, setTagId] = useState("");
@@ -78,9 +77,6 @@ const [tagId, setTagId] = useState("");
     to: toIso,
   });
 
-  if (prepType && prepType !== "all") {
-  params.append("preparationType", prepType);
-}
   if (tagId) {
   params.append("tagId", tagId);
 }
@@ -162,37 +158,6 @@ const [tagId, setTagId] = useState("");
             className="mt-1 block rounded-lg border border-border px-3 py-2 text-sm"
           />
         </label>
-           {/* Preparation Type */}
-           <div>
-            <Label className="text-xs font-semibold uppercase text-muted-foreground">Preparation Type</Label>
-              <Select
-                value={prepType}
-                onValueChange={(value) =>
-                  setPrepType(value)
-                }
-              >
-                <SelectTrigger className="w-[220px]  max-h-[35px]">
-                  <SelectValue placeholder="All Preparation Types" />
-                </SelectTrigger>
-
-                <SelectContent>
-
-                  <SelectItem value="all">
-                    All Preparation Types
-                  </SelectItem>
-
-                  <SelectItem value="ready_to_eat">
-                    Ready To Eat
-                  </SelectItem>
-
-                  <SelectItem value="ready_to_cook">
-                    Ready To Cook
-                  </SelectItem>
-
-                </SelectContent>
-              </Select>
-            </div>
-
             {/* Tag Filter */}
 
             <div>

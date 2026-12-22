@@ -7,6 +7,7 @@ import { BrandProvider } from "@/components/providers/brand-provider"
 import { ThemeProvider } from "@/components/providers/theme-provider"
 import { getBrandName, getBrandTheme, getRootLayoutMetadata } from "@/src/server/modules/site/site-settings"
 import { brandThemeCss, brandThemeFontHref } from "@/lib/brand-theme"
+import WebsiteImageFallbackHandler from "@/components/website/WebsiteImageFallbackHandler"
 
 const body = Open_Sans({
   subsets: ["latin"],
@@ -48,7 +49,10 @@ export default async function RootLayout({
       <body className="font-sans antialiased flex flex-col">
         <BrandProvider name={brandName}>
           <ThemeProvider theme={theme}>
-            <AppProvider>{children}</AppProvider>
+            <AppProvider>
+              <WebsiteImageFallbackHandler />
+              {children}
+            </AppProvider>
           </ThemeProvider>
         </BrandProvider>
       </body>

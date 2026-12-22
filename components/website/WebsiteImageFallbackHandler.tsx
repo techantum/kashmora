@@ -1,29 +1,62 @@
 "use client"
 
-import { FALLBACK_PRODUCT_IMAGE } from "@/lib/storefront-products"
 import { useEffect } from "react"
+import { FALLBACK_PRODUCT_IMAGE } from "@/lib/storefront-products"
 
-/**
- * Website-only global image fallback: if any img fails to load, swap once to
- * the branded product placeholder (`public/fallback-product.png`).
- */
-export default function WebsiteImageFallbackHandler() {
+function alreadyFallback(src: string) {
+  return src === FALLBACK_PRODUCT_IMAGE || src.endsWith("/fallback-product.png")
+}
+
+function applyFallback(img: HTMLImageElement) {
+  const current = img.getAttribute("src") ?? img.currentSrc ?? ""
+  if (img.dataset.fallbackApplied === "true" || alreadyFallback(current)) return
+  img.dataset.fallbackApplied = "true"
+  img.removeAttribute("srcset")
+  img.src = FALLBACK_PRODUCT_IMAGE
+}
+
+function scanBrokenImages(root: ParentNode = document) {
+  root.querySelectorAll("img").forEach((img) => {
+    const src = img.getAttribute("src") ?? ""
+    if (!src.trim()) {
+      applyFallback(img)
+      return
+    }
+    if (img.complete && img.naturalWidth === 0) applyFallback(img)
+  })
+}
+
+export function WebsiteImageFallbackHandler() {
   useEffect(() => {
     const onError = (event: Event) => {
       const target = event.target
       if (!(target instanceof HTMLImageElement)) return
-      const current = target.getAttribute("src") ?? ""
-      if (!current || current === FALLBACK_PRODUCT_IMAGE) return
-      if (target.dataset.fallbackApplied === "true") return
-      target.dataset.fallbackApplied = "true"
-      target.src = FALLBACK_PRODUCT_IMAGE
+      applyFallback(target)
     }
-
     document.addEventListener("error", onError, true)
+    scanBrokenImages()
+    const retry = window.setTimeout(() => scanBrokenImages(), 400)
+    const retryLate = window.setTimeout(() => scanBrokenImages(), 1600)
+    const observer = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        mutation.addedNodes.forEach((node) => {
+          if (node instanceof HTMLImageElement) {
+            if (!node.getAttribute("src")?.trim() || (node.complete && node.naturalWidth === 0)) applyFallback(node)
+          } else if (node instanceof HTMLElement) {
+            scanBrokenImages(node)
+          }
+        })
+      }
+    })
+    observer.observe(document.documentElement, { childList: true, subtree: true })
     return () => {
       document.removeEventListener("error", onError, true)
+      window.clearTimeout(retry)
+      window.clearTimeout(retryLate)
+      observer.disconnect()
     }
   }, [])
-
   return null
 }
+
+export default WebsiteImageFallbackHandler

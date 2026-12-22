@@ -249,7 +249,7 @@ export default function CmsDashboard() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 lg:p-6">
+    <div className="mx-auto max-w-7xl space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">CMS Dashboard</h1>
