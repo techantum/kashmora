@@ -1,5 +1,5 @@
-import { ProductConsolePage } from "@/components/dashboard/ProductConsolePage"
+import { ProductManagementForm } from "@/components/dashboard/product-form/ProductManagementForm"
 
 export default function AdminAddProductPage() {
-  return <ProductConsolePage adminView mode="add" />
+  return <ProductManagementForm mode="add" />
 }

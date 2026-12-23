@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
       60 * 60_000,
       () =>
         listMasterValues(group, {
-          activeOnly: role === "super_admin" ? false : activeOnly,
+          activeOnly: role === "super_admin" || role === "admin" ? false : activeOnly,
         }),
     )
     setMasterCache(cacheKey, values)

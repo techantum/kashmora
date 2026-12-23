@@ -15,6 +15,8 @@ import {
 } from "@/src/lib/db/products"
 import { logger } from "@/lib/logger"
 import { pgQuery } from "@/src/server/db/pg"
+import { resolveProductSlug } from "@/lib/product-display"
+import { overlayStorefrontAvailability, overlayStorefrontProducts } from "@/src/server/modules/inventory/inventory.service"
 
 export type ListProductsScope = "public" | "admin"
 
@@ -579,17 +581,18 @@ export const listProducts = async (
     return true
   })
   const hydrated = await hydrateProductsForListSupabase(items as any[])
+  const withAvailability = await overlayStorefrontProducts(hydrated)
   
   // Inject dynamic ranking flags
   if (scope === "public") {
     const { bestSellerIds, trendingIds } = await getDynamicRankings()
-    hydrated.forEach((product: any) => {
+    withAvailability.forEach((product: any) => {
       product.isBestSeller ||= bestSellerIds.has(product.id)
       product.isFeatured ||= trendingIds.has(product.id)
     })
   }
 
-  return { items: hydrated, total: payload.total, page: payload.page, limit: payload.limit }
+  return { items: withAvailability, total: payload.total, page: payload.page, limit: payload.limit }
 }
 
 export const getProductById = async (id: string, scope: ListProductsScope = "public") => {
@@ -602,13 +605,14 @@ export const getProductById = async (id: string, scope: ListProductsScope = "pub
     product.isBestSeller ||= bestSellerIds.has(product.id)
     product.isFeatured ||= trendingIds.has(product.id)
   }
-  return product
+  return product ? overlayStorefrontAvailability(product) : product
 }
 
 export const getProductBySlug = async (slug: string) => {
   if (process.env.SUPABASE_PRODUCTS_READ_ENABLED !== "true") {
     throw new Error("SUPABASE_PRODUCTS_READ_ENABLED must be true")
   }
+  slug = resolveProductSlug(slug)
   const id = await getProductIdBySlugSupabase(slug)
   let product: any = null
   if (id) {
@@ -620,6 +624,7 @@ export const getProductBySlug = async (slug: string) => {
     const { bestSellerIds, trendingIds } = await getDynamicRankings()
     product.isBestSeller ||= bestSellerIds.has(product.id)
     product.isFeatured ||= trendingIds.has(product.id)
+    product = await overlayStorefrontAvailability(product)
   }
   return product
 }

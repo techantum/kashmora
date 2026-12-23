@@ -10,6 +10,7 @@ import {
 import { getReturnIneligibilityReason } from "@/src/lib/returns/return-eligibility"
 import { updateOrderStatus } from "@/src/server/modules/orders/orders.service"
 import { env } from "@/src/server/core/config/env"
+import { getReturnPolicy } from "@/src/server/modules/reviews/return-policy.service"
 import { logger } from "@/lib/logger"
 
 const supabase = () => getSupabaseAdmin()
@@ -355,7 +356,16 @@ export const createReturnRequest = async (
   const order = orderRows[0]
   if (!order) throw new Error("Order not found")
 
-  const windowDays = Number(env.RETURN_WINDOW_DAYS ?? "7")
+  const policy = await getReturnPolicy()
+  const windowDays = Number(policy.requestPeriodDays || env.RETURN_WINDOW_DAYS || 7)
+
+  const productIds = [...new Set(cleanItems.map((item) => item.productId))]
+  const productRows = await pgQuery<Array<{ id: string; allowReturn: boolean | null }>>(
+    `SELECT id, "allowReturn" FROM "Product" WHERE id = ANY($1::text[])`,
+    [productIds],
+  )
+  const blocked = productRows.filter((row) => row.allowReturn === false)
+  if (blocked.length) throw new Error("One or more products in this request are not eligible for return")
   const ineligible = getReturnIneligibilityReason({
     orderStatus: String(order.orderStatus ?? "").toLowerCase(),
     latestLifecycle: order.latestLifecycle ? String(order.latestLifecycle).toLowerCase() : null,

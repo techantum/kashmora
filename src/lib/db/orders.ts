@@ -1276,7 +1276,7 @@ export const getOrderByIdSupabaseBasic = async (orderId: string) => {
         PRODUCT_TABLES,
         "id",
         productIds,
-        "id,name,slug,sku,weight,thumbnail,price",
+        "id,name,slug,sku,weight,thumbnail,price,allowReturn",
       )
       const productById = new Map<string, Record<string, unknown>>()
       for (const product of productRows) {
@@ -1325,6 +1325,7 @@ export const getOrderByIdSupabaseBasic = async (orderId: string) => {
               sku: safeString(product.sku) || null,
               weight: safeString(product.weight) || null,
               thumbnail: safeString(product.thumbnail) || null,
+              allowReturn: product.allowReturn !== false,
             }
             : {
               id: productId || "",
@@ -1333,6 +1334,7 @@ export const getOrderByIdSupabaseBasic = async (orderId: string) => {
               sku: null,
               weight: null,
               thumbnail: null,
+              allowReturn: true,
             },
           variant: variant
             ? {

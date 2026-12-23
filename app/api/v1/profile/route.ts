@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { pgQuery, pgTx } from "@/src/server/db/pg"
 import { randomUUID } from "crypto"
+import { assertRecaptcha } from "@/src/server/modules/security/recaptcha"
 
 async function getAuthenticatedUserId(req: NextRequest) {
   const authHeader = req.headers.get("authorization");
@@ -50,6 +51,11 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const body = await request.json();
+    try {
+      await assertRecaptcha(body, "PROFILE");
+    } catch (error) {
+      return NextResponse.json({ success: false, message: error instanceof Error ? error.message : "Security check failed" }, { status: 400 });
+    }
     const { name, bio, phone, avatarUrl } = body as { 
       name?: string; 
       bio?: string; 

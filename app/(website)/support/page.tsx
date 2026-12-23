@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { authedFetch } from "@/lib/dashboard-fetch"
 import { useMasterValues } from "@/hooks/useMasterData"
+import { withRecaptcha } from "@/lib/recaptcha"
 
 type SupportTicket = {
   id: string
@@ -56,12 +57,12 @@ export default function SupportPage() {
     try {
       await authedFetch("/api/support/tickets", {
         method: "POST",
-        body: JSON.stringify({
+        body: JSON.stringify(await withRecaptcha("SUPPORT", {
           category: form.category,
           orderId: form.orderId || null,
           subject: form.subject,
           message: form.message,
-        }),
+        })),
       })
       setForm({ category: "order_issue", orderId: "", subject: "", message: "" })
       await load()

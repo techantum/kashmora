@@ -7,7 +7,7 @@ import { clearMasterCache } from "@/src/server/modules/master/master.cache"
 export async function PUT(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const auth = requireAuth(request)
   if ("status" in auth) return auth
-  if (auth.user.role !== "super_admin") return fail("Forbidden", 403)
+  if (auth.user.role !== "super_admin" && auth.user.role !== "admin") return fail("Forbidden", 403)
   const { id } = await ctx.params
   const body = (await request.json()) as { name?: string; description?: string | null; isActive?: boolean }
   try {
@@ -23,7 +23,7 @@ export async function PUT(request: NextRequest, ctx: { params: Promise<{ id: str
 export async function DELETE(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const auth = requireAuth(request)
   if ("status" in auth) return auth
-  if (auth.user.role !== "super_admin") return fail("Forbidden", 403)
+  if (auth.user.role !== "super_admin" && auth.user.role !== "admin") return fail("Forbidden", 403)
   const { id } = await ctx.params
   try {
     const row = await deleteMasterGroup(id)

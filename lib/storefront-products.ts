@@ -1,3 +1,6 @@
+import { parseVariantAttributes, type ProductPdpData } from "@/lib/product-pdp"
+import type { VariantAttributes } from "@/src/server/modules/products/product-management.types"
+
 export type StorefrontProduct = {
   id: string
   name: string
@@ -8,6 +11,11 @@ export type StorefrontProduct = {
   oldPrice: number
   stockStatus?: string
   stock?: number
+  shelfLife?: string | null
+  minRemainingShelfLifeDays?: number | null
+  lowStock?: boolean
+  showLowStock?: boolean
+  requiresExpiry?: boolean
   description: string
   image: string
   status: string
@@ -18,6 +26,7 @@ export type StorefrontProduct = {
   type: "veg" | "non-veg"
   saleName?: string | null
   isFeatured?: boolean
+  isNewArrival?: boolean
   spiceLevel: string | null
   preparationType: string | null
   isBestSeller?: boolean
@@ -28,10 +37,33 @@ export type StorefrontProduct = {
   features: Array<{ title: string; icon: string | null }>
   details: Array<{ title: string; content: string }>
   sections: Array<{ id: string; title: string; description: string; sort_order: number; is_active: boolean }>
-  variants: Array<{ id: string; name: string; weight: string; price: number; sku: string; stock: number; isDefault: boolean; discountPercent?: number | null; mrp?: number | null; promotion?: { name: string; kind: string } | null }>
+  variants: Array<{
+    id: string
+    name: string
+    weight: string
+    price: number
+    sku: string
+    stock: number
+    isDefault: boolean
+    discountPercent?: number | null
+    mrp?: number | null
+    promotion?: { name: string; kind: string } | null
+    lowStock?: boolean
+    outOfStock?: boolean
+    attributes?: VariantAttributes
+    netQuantity?: string | null
+    netQuantityUnit?: string | null
+    unitPrice?: number | null
+    images?: Array<{ url: string; role?: string | null; mediaType?: "image" | "video"; variantId?: string | null }>
+  }>
   discountPercent?: number | null
   finalPrice?: number | null
   promotion?: { name: string; kind: string } | null
+  brand?: string | null
+  shortDescription?: string | null
+  netQuantity?: string | null
+  allowReturn?: boolean
+  pdp?: ProductPdpData
 }
 
 type ApiProduct = {
@@ -42,6 +74,11 @@ type ApiProduct = {
   description?: string
   stockStatus?: string
   totalStock?: number
+  shelfLife?: string | null
+  minRemainingShelfLifeDays?: number | null
+  lowStock?: boolean
+  showLowStock?: boolean
+  requiresExpiry?: boolean
   price: string | number
   basePrice?: string | number | null
   salePrice?: string | number | null
@@ -53,6 +90,7 @@ type ApiProduct = {
   isBestSeller?: boolean
   amazonLink?: string | null
   isFeatured?: boolean
+  isNewArrival?: boolean
   status?: string
   images?: Array<{ url: string }>
   type?: "simple" | "variant"
@@ -60,7 +98,31 @@ type ApiProduct = {
   weight?: string | null
     spiceLevel: string | null
   preparationType: string | null
-  variants?: Array<{ id: string; name: string; weight?: string | null; price: string | number; sku: string; stock: number; isDefault?: boolean; discountPercent?: number | null; mrp?: number | null; promotion?: { name: string; kind: string } | null }>
+  variants?: Array<{
+    id: string
+    name: string
+    weight?: string | null
+    price: string | number
+    sku: string
+    stock: number
+    isDefault?: boolean
+    discountPercent?: number | null
+    mrp?: number | null
+    promotion?: { name: string; kind: string } | null
+    lowStock?: boolean
+    outOfStock?: boolean
+    attributes?: unknown
+    netQuantity?: string | null
+    netQuantityUnit?: string | null
+    unitPrice?: number | null
+    images?: Array<{ url: string; role?: string | null; mediaType?: "image" | "video"; variantId?: string | null }>
+  }>
+  brand?: { name?: string | null } | string | null
+  shortDescription?: string | null
+  netQuantity?: string | null
+  netQuantityUnit?: string | null
+  allowReturn?: boolean
+  pdp?: ProductPdpData
   tags?: Array<{ tag: { name: string } }>
   labels?: Array<{ label: string; color: string | null }>
   features?: Array<{ title: string; icon: string | null }>
@@ -130,6 +192,7 @@ export const toStorefrontProduct = (p: ApiProduct): StorefrontProduct => {
   const fallbackDetails = p.details ?? []
   const normalizedThumb = normalizeMediaUrl(p.thumbnail)
   const normalizedGallery = (p.images ?? [])
+    .filter((i) => (i as { mediaType?: string }).mediaType !== "video")
     .map((i) => normalizeMediaUrl(i.url))
     .filter((url): url is string => Boolean(url))
 
@@ -152,6 +215,11 @@ export const toStorefrontProduct = (p: ApiProduct): StorefrontProduct => {
     price: sale || 0,
     stockStatus: p.stockStatus ?? "out_of_stock",
     stock: p.type === "variant" ? 0 : p.totalStock || 0,
+    shelfLife: p.shelfLife ?? null,
+    minRemainingShelfLifeDays: p.minRemainingShelfLifeDays ?? null,
+    lowStock: Boolean(p.lowStock),
+    showLowStock: p.showLowStock !== false,
+    requiresExpiry: p.requiresExpiry !== false,
     oldPrice: oldPrice || 0,
     discountPercent: p.discountPercent ? Number(p.discountPercent) : null,
     finalPrice: p.finalPrice ? Number(p.finalPrice) : null,
@@ -171,6 +239,7 @@ export const toStorefrontProduct = (p: ApiProduct): StorefrontProduct => {
     tags: p.tags ?? [],
     amazonLink: p.amazonLink ?? null,
     isFeatured: p.isFeatured ?? false,
+    isNewArrival: p.isNewArrival ?? false,
       spiceLevel: p.spiceLevel ?? null,
   preparationType: p.preparationType ?? null,
     features: p.features ?? [],
@@ -188,8 +257,21 @@ export const toStorefrontProduct = (p: ApiProduct): StorefrontProduct => {
       sku: String((v as any).sku ?? "").trim() || sku,
       stock: v.stock ?? 0,
       isDefault: Boolean(v.isDefault),
+      lowStock: Boolean(v.lowStock),
+      outOfStock: Boolean(v.outOfStock) || (v.stock ?? 0) <= 0,
       discountPercent: v.discountPercent ? Number(v.discountPercent) : null,
       price: v.price ? Number(v.price) : 0,
       promotion: v.promotion ?? null,
-    })) || [], } 
+      attributes: parseVariantAttributes((v as any).attributes),
+      netQuantity: (v as any).netQuantity ?? null,
+      netQuantityUnit: (v as any).netQuantityUnit ?? null,
+      unitPrice: (v as any).unitPrice == null ? null : Number((v as any).unitPrice),
+      images: (v as any).images ?? [],
+    })) || [],
+    brand: typeof p.brand === "string" ? p.brand : p.brand?.name ?? p.pdp?.brandName ?? null,
+    shortDescription: p.shortDescription ?? p.pdp?.shortDescription ?? null,
+    netQuantity: p.netQuantity ?? p.pdp?.netQuantity ?? null,
+    allowReturn: p.allowReturn !== false && p.pdp?.allowReturn !== false,
+    pdp: p.pdp,
+  }
 }

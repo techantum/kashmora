@@ -12,6 +12,7 @@ import {
 } from "@/lib/ecommerce-order";
 import { toast } from "@/lib/toast";
 import { calculateShipping } from "@/src/lib/shipping/slab-shipping";
+import { withRecaptcha } from "@/lib/recaptcha";
 
 declare global {
   interface Window {
@@ -185,7 +186,7 @@ function PaymentPageInner() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
+        body: JSON.stringify(await withRecaptcha("CHECKOUT", {
           items: items.map((i) => ({
             productId: i.productId ?? i.slug,
             variantId: i.variantId ?? null,
@@ -230,7 +231,7 @@ function PaymentPageInner() {
               ? undefined
               : `checkout_ref:${checkoutRef}`,
           sessionKey,
-        })
+        }))
       });
       const json = (await res.json()) as { success?: boolean; message?: string; data?: { id: string } };
       if (!res.ok || json.success === false || !json.data?.id) {

@@ -5,10 +5,10 @@ import { useState, useRef, useEffect } from "react"
 import { getCartItems, setCartItems, type CartItem } from "@/lib/cart"
 import { clearSession } from "@/lib/auth-session"
 import { getFavoriteSlugs } from "@/lib/favorites"
-import type { ShopSections, ShopCategory } from "@/lib/shop-content"
+import type { ShopNavLink, ShopSections } from "@/lib/shop-content"
 import { ShopNav } from "./shop/ShopNav"
 
-export default function Header({ sections, categories }: { sections: ShopSections; categories: ShopCategory[] }) {
+export default function Header({ sections, nav }: { sections: ShopSections; nav: ShopNavLink[] }) {
   const pathname = usePathname()
   const router = useRouter()
   const [cartItems, setLocalCartItems] = useState<CartItem[]>([])
@@ -168,7 +168,7 @@ export default function Header({ sections, categories }: { sections: ShopSection
   }, [cartItems, pathname]);
 
   return (
-    <ShopNav sections={sections} categories={categories} cart={cartItems} cartOpen={cartOpen}
+    <ShopNav sections={sections} nav={nav} cart={cartItems} cartOpen={cartOpen}
       openCart={openCart} closeCart={closeCartWithDelay} changeQty={updateCartQuantity}
       wishlist={wishlistCount} loggedIn={isLoggedIn} profileHref={profileHref} logout={handleLogout} />
   )

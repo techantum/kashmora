@@ -4,6 +4,7 @@ import { requireAuth } from "@/src/server/middleware/auth"
 import { requirePermission } from "@/src/server/middleware/rbac"
 import { deleteUserAddress, updateUserAddress } from "@/src/server/modules/extended/extended.service"
 import { z } from "zod"
+import { assertRecaptcha } from "@/src/server/modules/security/recaptcha"
 
 const patchSchema = z.object({
   firstName: z.string().optional().nullable(),
@@ -27,6 +28,11 @@ export async function PATCH(request: NextRequest, ctx: { params: Promise<{ id: s
   if (denied) return denied
   const { id } = await ctx.params
   const body = await request.json()
+  try {
+    await assertRecaptcha(body, "ADDRESS")
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : "Security check failed", 400)
+  }
   const parsed = patchSchema.safeParse(body)
   if (!parsed.success) return fail("Validation failed", 422, parsed.error.flatten())
   const res = await updateUserAddress(id, auth.user.sub, parsed.data)

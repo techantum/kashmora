@@ -631,9 +631,43 @@ export const updateProductSupabase = async (input: {
     }
   }
   if (input.variants !== undefined) {
-    await deleteByProductId(PRODUCT_VARIANT_TABLES, input.productId)
+    const existing = await readByProductId<Record<string, unknown>>(PRODUCT_VARIANT_TABLES, input.productId)
+    const existingById = new Map(existing.map((row) => [safeString(row.id), row]))
+    const existingBySku = new Map(existing.map((row) => [safeString(row.sku).toLowerCase(), row]))
+    const keptIds = new Set<string>()
     for (const v of input.variants ?? []) {
-      await insertFirst(PRODUCT_VARIANT_TABLES, [withId({ ...v, productId: input.productId }), withId({ ...v, product_id: input.productId })])
+      const incomingId = safeString((v as any).id)
+      const incomingSku = safeString((v as any).sku).toLowerCase()
+      const current = (incomingId && existingById.get(incomingId)) || (incomingSku ? existingBySku.get(incomingSku) : undefined)
+      if (current?.id) {
+        const variantId = safeString(current.id)
+        keptIds.add(variantId)
+        await updateFirst(
+          PRODUCT_VARIANT_TABLES,
+          [
+            { ...v, productId: input.productId, updatedAt: new Date().toISOString() },
+            { ...v, product_id: input.productId, updated_at: new Date().toISOString() },
+          ],
+          variantId,
+        )
+      } else {
+        const created = await insertFirst(PRODUCT_VARIANT_TABLES, [
+          withId({ ...v, productId: input.productId }),
+          withId({ ...v, product_id: input.productId }),
+        ])
+        const createdId = safeString(created.row?.id)
+        if (createdId) keptIds.add(createdId)
+      }
+    }
+    for (const row of existing) {
+      const variantId = safeString(row.id)
+      if (variantId && !keptIds.has(variantId)) {
+        const client = getSupabaseAdmin()
+        for (const table of PRODUCT_VARIANT_TABLES) {
+          const { error } = await client.from(table).delete().eq("id", variantId)
+          if (!error) break
+        }
+      }
     }
   }
   if (input.images !== undefined) {

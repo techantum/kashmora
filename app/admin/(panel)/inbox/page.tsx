@@ -4,7 +4,8 @@ import { useEffect, useState } from "react"
 import { authedFetch } from "@/lib/dashboard-fetch"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Loader2, Mail, Phone, Clock, Search, User } from "lucide-react"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsContent } from "@/components/ui/tabs"
+import { AdminSecondaryLayout } from "@/components/dashboard/AdminSecondaryLayout"
 import { Input } from "@/components/ui/input"
 import { toast } from "@/lib/toast"
 import {
@@ -116,12 +117,16 @@ export default function AdminInboxPage() {
         </div>
       </div>
 
+      <AdminSecondaryLayout
+        menuLabel="Inbox"
+        activeId={activeTab}
+        onChange={setActiveTab}
+        items={[
+          { id: "contact", label: "Contact" },
+          { id: "newsletter", label: "News Letter" },
+        ]}
+      >
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4 w-full">
-        <TabsList className="w-full flex">
-          <TabsTrigger value="contact" className="flex-1 data-[state=active]:bg-primary data-[state=active]:text-white">Contact</TabsTrigger>
-          <TabsTrigger value="newsletter" className="flex-1 data-[state=active]:bg-primary data-[state=active]:text-white">News Letter</TabsTrigger>
-        </TabsList>
-
         <TabsContent value="contact" className="space-y-4 mt-0">
           <div className="flex gap-4 items-center mb-4">
             <div className="relative w-full max-w-xs">
@@ -262,6 +267,7 @@ export default function AdminInboxPage() {
           )}
         </TabsContent>
       </Tabs>
+      </AdminSecondaryLayout>
     </div>
   )
 }

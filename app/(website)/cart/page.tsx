@@ -8,6 +8,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toggleFavoriteSlug } from "@/lib/favorites"
 import { toast } from "@/lib/toast"
+import { displayPackSize, formatInr } from "@/lib/product-display"
+import { withRecaptcha } from "@/lib/recaptcha"
+import { ReturnEligibilityNote } from "@/components/shop/ReturnEligibilityNote"
 import { useRouter } from "next/navigation";
 import {
   Tooltip,
@@ -142,11 +145,9 @@ export default function CartPage() {
         setCouponError("");
         return;
       }
-      const response = await fetch("/api/v1/offers/calculate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          couponCode: (incomingCoupon ?? couponCode).trim() || null,
+      const coupon = (incomingCoupon ?? couponCode).trim() || null;
+      const payloadBody = {
+          couponCode: coupon,
           cartSubtotal: subTotal,
           shippingAmount: shipping,
           items: cartItems.map((item) => ({
@@ -155,7 +156,11 @@ export default function CartPage() {
             quantity: item.quantity,
             unitPrice: item.price,
           })),
-        }),
+        };
+      const response = await fetch("/api/v1/offers/calculate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(coupon ? await withRecaptcha("COUPON", payloadBody) : payloadBody),
       });
       const payload = (await response.json()) as {
         success?: boolean;
@@ -264,17 +269,20 @@ export default function CartPage() {
                             <p className="font-melon font-medium tracking-wide text-black">
                               {item.name}
                             </p>
+                            {(item.variantLabel || displayPackSize(item.weight)) && (
                             <p className="text-xs text-[#787878]">
-                              Weight:{" "}
+                              {item.variantLabel && item.variantLabel !== displayPackSize(item.weight) ? "Option: " : "Pack size: "}
                               <span className="font-medium text-black">
-                                {item.weight}
+                                {item.variantLabel || displayPackSize(item.weight)}
                               </span>
                             </p>
+                            )}
+                            <ReturnEligibilityNote productId={item.productId} allowReturn={item.allowReturn} className="mt-1 text-xs text-[#787878]" />
                           </div>
                         </div>
 
                         <p className=" font-melon font-medium tracking-wide text-primary">
-                          Rs.{formatMoney(item.price)}
+                          {formatInr(item.price)}
                         </p>
 
                         <div className="flex w-fit items-center overflow-hidden border border-border">
@@ -310,7 +318,7 @@ export default function CartPage() {
                         </div>
 
                         <span className=" font-melon font-medium tracking-wide text-black">
-                          Rs.{formatMoney(item.price * item.quantity)}
+                          {formatInr(item.price * item.quantity)}
                         </span>
                         <div className="flex items-center justify-end gap-2">
                           <TooltipProvider>

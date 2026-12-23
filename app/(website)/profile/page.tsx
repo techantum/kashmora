@@ -19,6 +19,8 @@ import {
   shouldRenderCustomerCancelOrderButton,
 } from "@/src/lib/orders/order-cancel-policy"
 import { getReturnIneligibilityReason } from "@/src/lib/returns/return-eligibility"
+import { displayPackSize } from "@/lib/product-display"
+import { withRecaptcha } from "@/lib/recaptcha"
 
 const CUSTOMER_RETURN_WINDOW_DAYS = 7
 
@@ -34,7 +36,7 @@ type ApiOrderRow = {
   total: string | number
   createdAt: string
   deliveredAt?: string | null
-  items: Array<{ id: string; productId: string; quantity: number; product: { name: string } }>
+  items: Array<{ id: string; productId: string; quantity: number; product: { name: string }; variant?: { name?: string | null; weight?: string | null } | null }>
   transactions?: Array<{ status: string }>
   returnRequests?: Array<{ id: string; status: string; productId?: string | null }>
   shipmentStatus?: string | null
@@ -296,7 +298,7 @@ function ProfilePageContent() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
+        body: JSON.stringify(await withRecaptcha("RETURN", {
           orderId: selectedOrderForReturn.id,
           items: itemsToReturn,
           description: returnMeta.description.trim() || undefined,
@@ -306,7 +308,7 @@ function ProfilePageContent() {
           upiId: returnMeta.upiId.trim() || undefined,
           bankDetails,
           headerImages: itemsToReturn.map((i) => i.imageUrl).filter(Boolean),
-        }),
+        })),
       })
       const payload = await res.json()
       if (!res.ok || !payload.success) throw new Error(payload.message || "Failed to submit return request")
@@ -369,7 +371,7 @@ function ProfilePageContent() {
           Authorization: `Bearer ${token}`,
           "x-user-id": userId,
         },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(await withRecaptcha("PROFILE", payload as unknown as Record<string, unknown>)),
       })
       const data = await res.json()
       if (!data.success) throw new Error(data.message || "Update failed")
@@ -956,7 +958,7 @@ function ProfilePageContent() {
                                 <p className="mt-1 text-xs text-muted-foreground">
                                   {(product as any).isCombo
                                     ? "Combo Pack"
-                                    : `Net wt. ${product.weight}`}
+                                    : displayPackSize(product.weight) ? `Pack size ${displayPackSize(product.weight)}` : ""}
                                 </p>
 
                                 <p className="mt-2 text-sm font-semibold text-[#B91C1C]">
@@ -1048,7 +1050,7 @@ function ProfilePageContent() {
 
                         <div className="mt-3 space-y-1 text-sm text-foreground">
                           {previewItems.map((line, idx) => (
-                            <p key={`${order.id}-${idx}`}>{line.product.name}</p>
+                            <p key={`${order.id}-${idx}`}>{line.product.name}{line.variant?.name || line.variant?.weight ? ` · ${line.variant?.name || line.variant?.weight}` : ""}</p>
                           ))}
                           {moreItems > 0 && <p className="text-xs text-muted-foreground">+{moreItems} more items</p>}
                         </div>

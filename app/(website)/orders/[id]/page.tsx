@@ -18,9 +18,12 @@ import {
 } from "@/src/lib/orders/order-cancel-policy"
 import { getReturnIneligibilityReason } from "@/src/lib/returns/return-eligibility"
 import { OrderShipmentPanel } from "@/src/components/shipping/order-shipment-panel"
+import { withRecaptcha } from "@/lib/recaptcha"
 import { OrderStatusHistoryCard } from "@/src/components/orders/order-status-history-card"
 import { OrderSummaryHeroCard } from "@/src/components/orders/order-summary-hero-card"
 import { OrderHelpFooter } from "@/src/components/orders/order-help-footer"
+import { ReviewForm } from "@/components/shop/reviews/ReviewForm"
+import { ReturnEligibilityNote } from "@/components/shop/ReturnEligibilityNote"
 
 const FALLBACK_TIMELINE = [
   "pending_payment",
@@ -81,18 +84,18 @@ export default function OrderDetailPage() {
   })
 
   const [actionBusy, setActionBusy] = useState<string | null>(null)
-  const [reviewDrafts, setReviewDrafts] = useState<Record<string, { rating: number; content: string }>>({})
-  const [existingReviewedProducts, setExistingReviewedProducts] = useState<Set<string>>(new Set())
+  const [existingReviews, setExistingReviews] = useState<Record<string, { id: string; rating: number; title?: string | null; body?: string | null; canEdit?: boolean; status?: string }>>({})
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false)
-  const [reviewBusyByProduct, setReviewBusyByProduct] = useState<Record<string, boolean>>({})
+  const [reviewNotice, setReviewNotice] = useState("")
+  const [returnWindowDays, setReturnWindowDays] = useState(CUSTOMER_RETURN_WINDOW_DAYS)
 
   const openReturnModal = () => {
     if (!order) return
     const initialItems: typeof selectedItemsForReturn = {}
-    const selectableItems = order.items.filter((item) => !returnedProductIds.has(String(item.productId ?? "").trim()))
+    const selectableItems = order.items.filter((item) => !returnedProductIds.has(String(item.productId ?? "").trim()) && item.product?.allowReturn !== false)
     const autoSelect = selectableItems.length === 1
     order.items.forEach(item => {
-      const blocked = returnedProductIds.has(String(item.productId ?? "").trim())
+      const blocked = returnedProductIds.has(String(item.productId ?? "").trim()) || item.product?.allowReturn === false
       initialItems[item.id] = {
         selected: !blocked && autoSelect,
         productId: item.productId || "",
@@ -164,7 +167,7 @@ export default function OrderDetailPage() {
       orderStatus: order.status.toLowerCase(),
       latestLifecycle,
       deliveredAt,
-      returnWindowDays: CUSTOMER_RETURN_WINDOW_DAYS,
+      returnWindowDays,
     })
     if (ineligible === "not_delivered") {
       toast.error("Not eligible", "Returns are only available for delivered orders.")
@@ -175,7 +178,7 @@ export default function OrderDetailPage() {
       return
     }
     if (ineligible === "return_window_expired") {
-      toast.error("Not eligible", `Return window is ${CUSTOMER_RETURN_WINDOW_DAYS} days after delivery.`)
+      toast.error("Not eligible", `Return window is ${returnWindowDays} days after delivery.`)
       return
     }
     if (
@@ -239,7 +242,7 @@ export default function OrderDetailPage() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
+        body: JSON.stringify(await withRecaptcha("RETURN", {
           orderId: order.id,
           items: itemsToReturn,
           description: returnMeta.description.trim() || undefined,
@@ -249,7 +252,7 @@ export default function OrderDetailPage() {
           upiId: returnMeta.upiId.trim() || undefined,
           bankDetails,
           headerImages: itemsToReturn.map((i) => i.imageUrl).filter(Boolean),
-        }),
+        })),
       })
       const payload = await res.json()
       if (!res.ok || !payload.success) throw new Error(payload.message || "Failed to submit return request")
@@ -310,7 +313,7 @@ export default function OrderDetailPage() {
     [order?.returnRequests],
   )
   const hasReturnableItems = useMemo(
-    () => (order?.items ?? []).some((item) => !returnedProductIds.has(String(item.productId ?? "").trim())),
+    () => (order?.items ?? []).some((item) => !returnedProductIds.has(String(item.productId ?? "").trim()) && item.product?.allowReturn !== false),
     [order?.items, returnedProductIds],
   )
   const returnExists = Boolean(order?.returnRequests?.length)
@@ -340,10 +343,10 @@ export default function OrderDetailPage() {
         orderStatus: order.status.toLowerCase(),
         latestLifecycle: latest,
         deliveredAt: derivedDeliveredAt,
-        returnWindowDays: CUSTOMER_RETURN_WINDOW_DAYS,
+        returnWindowDays,
       }) ?? null
     )
-  }, [order, derivedDeliveredAt, hasActiveOpenReturn])
+  }, [order, derivedDeliveredAt, hasActiveOpenReturn, returnWindowDays])
   const cancelRequested = orderHistoryHasCancelRequested(order?.statusHistory)
   const latestLifecycle = useMemo(
     () => deriveLatestLifecycleToStatus(order?.statusHistory, order?.status ?? ""),
@@ -383,55 +386,30 @@ export default function OrderDetailPage() {
   }
 
   useEffect(() => {
+    fetch("/api/v1/return-policy")
+      .then((response) => response.json())
+      .then((payload) => {
+        const days = Number(payload?.data?.policy?.requestPeriodDays)
+        if (days > 0) setReturnWindowDays(days)
+      })
+      .catch(() => undefined)
+  }, [])
+
+  useEffect(() => {
     if (!order || order.status.toLowerCase() !== "delivered") return
-    const userId = JSON.parse(window.localStorage.getItem("storefront_user") || "{}")?.id as string | undefined
     const token = window.localStorage.getItem("storefront_access_token")
-    if (!token || !userId) return
+    if (!token) return
     void (async () => {
-      const res = await fetch(`/api/v1/reviews?orderId=${encodeURIComponent(order.id)}&userId=${encodeURIComponent(userId)}`, {
+      const res = await fetch(`/api/v1/reviews?orderId=${encodeURIComponent(order.id)}`, {
         headers: { Authorization: `Bearer ${token}` },
       })
-      const payload = (await res.json()) as { success?: boolean; data?: Array<{ productId: string }> }
+      const payload = (await res.json()) as { success?: boolean; data?: Array<{ id: string; productId: string; rating: number; title?: string | null; body?: string | null; canEdit?: boolean; status?: string }> }
       if (!res.ok || !payload.success || !Array.isArray(payload.data)) return
-      setExistingReviewedProducts(new Set(payload.data.map((x) => String(x.productId))))
+      const next: typeof existingReviews = {}
+      for (const review of payload.data) next[String(review.productId)] = review
+      setExistingReviews(next)
     })()
-  }, [order])
-
-  const submitReview = async (productId: string, fallbackTitle: string) => {
-    if (!order) return
-    const userId = JSON.parse(window.localStorage.getItem("storefront_user") || "{}")?.id as string | undefined
-    const token = window.localStorage.getItem("storefront_access_token")
-    if (!token || !userId) throw new Error("Please login to submit review.")
-    if (existingReviewedProducts.has(productId)) return
-    const draft = reviewDrafts[productId] ?? { rating: 5, content: "" }
-    if (!draft.rating || draft.rating < 1 || draft.rating > 5) throw new Error("Rating is required.")
-    if (!draft.content.trim()) throw new Error("Review content is required.")
-    setReviewBusyByProduct((prev) => ({ ...prev, [productId]: true }))
-    try {
-      const createRes = await fetch("/api/v1/reviews", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          productId,
-          orderId: order.id,
-          userId,
-          rating: draft.rating,
-          content: draft.content.trim(),
-          title: fallbackTitle,
-          sortOrder: 0,
-          status: "published",
-        }),
-      })
-      const createPayload = (await createRes.json()) as { success?: boolean; message?: string }
-      if (!createRes.ok || createPayload.success === false) throw new Error(createPayload.message ?? "Unable to submit review.")
-      setExistingReviewedProducts((prev) => new Set([...prev, productId]))
-    } finally {
-      setReviewBusyByProduct((prev) => ({ ...prev, [productId]: false }))
-    }
-  }
+  }, [order, reviewNotice])
 
   const downloadInvoice = async () => {
     if (!order) return
@@ -640,56 +618,29 @@ export default function OrderDetailPage() {
               {order.items.map((item) => (
                 <div key={item.id} className="rounded-lg border border-border bg-blush p-3 text-sm text-muted-foreground">
                   <p className="font-semibold text-foreground">{item.product?.name ?? "Product"}</p>
+                  {(item.variant?.name || item.variant?.weight) && (
+                    <p>Option: {item.variant?.name || item.variant?.weight}</p>
+                  )}
                   <p>Quantity: {item.quantity}</p>
                   <p>Price: {order.currency} {Number(item.unitPrice ?? 0).toFixed(2)}</p>
                   <p>Subtotal: {order.currency} {Number(item.lineTotal ?? Number(item.unitPrice ?? 0) * Number(item.quantity ?? 0)).toFixed(2)}</p>
+                  <ReturnEligibilityNote productId={item.productId} allowReturn={item.product?.allowReturn ?? undefined} className="mt-1 text-xs text-muted-foreground" />
                   {order.status.toLowerCase() === "delivered" && item.productId && (
                     <div className="mt-3 rounded-lg border border-border bg-white p-3">
-                      {existingReviewedProducts.has(item.productId) ? (
-                        <p className="text-xs font-semibold uppercase text-foreground">Already reviewed</p>
+                      {existingReviews[item.productId] && !existingReviews[item.productId].canEdit ? (
+                        <p className="text-xs font-semibold uppercase text-foreground">
+                          {existingReviews[item.productId].status === "pending" ? "Review pending moderation" : "Already reviewed"}
+                        </p>
                       ) : (
-                        <>
-                          <div className="mb-2 flex items-center gap-1">
-                            {[1, 2, 3, 4, 5].map((star) => {
-                              const rating = reviewDrafts[item.productId!]?.rating ?? 5
-                              return (
-                                <button
-                                  key={`${item.id}-star-${star}`}
-                                  type="button"
-                                  onClick={() =>
-                                    setReviewDrafts((prev) => ({
-                                      ...prev,
-                                      [item.productId!]: { rating: star, content: prev[item.productId!]?.content ?? "" },
-                                    }))
-                                  }
-                                  className={`text-lg ${star <= rating ? "text-[#F59E0B]" : "text-[#D1D5DB]"}`}
-                                >
-                                  ★
-                                </button>
-                              )
-                            })}
-                          </div>
-                          <textarea
-                            value={reviewDrafts[item.productId]?.content ?? ""}
-                            onChange={(event) =>
-                              setReviewDrafts((prev) => ({
-                                ...prev,
-                                [item.productId!]: { rating: prev[item.productId!]?.rating ?? 5, content: event.target.value },
-                              }))
-                            }
-                            placeholder="Write your review"
-                            className="w-full rounded-md border border-border px-2 py-1.5 text-xs"
-                            rows={3}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => void submitReview(item.productId!, item.product?.name ?? "Product")}
-                            disabled={Boolean(reviewBusyByProduct[item.productId])}
-                            className="mt-2 rounded-md bg-primary-strong px-3 py-1.5 text-xs font-semibold uppercase text-white disabled:opacity-50"
-                          >
-                            {reviewBusyByProduct[item.productId] ? "Submitting..." : "Submit Review"}
-                          </button>
-                        </>
+                        <ReviewForm
+                          productId={item.productId}
+                          productName={item.product?.name ?? "Product"}
+                          orderId={order.id}
+                          variantId={item.variantId}
+                          variantLabel={item.variant?.name || item.variant?.weight}
+                          existing={existingReviews[item.productId] ?? null}
+                          onSubmitted={setReviewNotice}
+                        />
                       )}
                     </div>
                   )}
@@ -735,7 +686,7 @@ export default function OrderDetailPage() {
                   <p className="text-xs text-muted-foreground">We already have an open return for this order.</p>
                 </div>
               ) : returnEligibilityReason === "return_window_expired" ? (
-                <p className="text-xs text-muted-foreground">The {CUSTOMER_RETURN_WINDOW_DAYS}-day return window for this order has ended.</p>
+                <p className="text-xs text-muted-foreground">The {returnWindowDays}-day return window for this order has ended.</p>
               ) : !hasReturnableItems ? (
                 <div className="space-y-1">
                   <p className="text-sm font-semibold uppercase text-foreground">Return processing</p>
@@ -879,6 +830,8 @@ export default function OrderDetailPage() {
                               <p className="text-xs text-gray-500">Qty: {item.quantity}</p>
                               {returnedProductIds.has(String(item.productId ?? "").trim()) ? (
                                 <p className="text-[11px] font-semibold text-amber-700">Return already requested for this product.</p>
+                              ) : item.product?.allowReturn === false ? (
+                                <p className="text-[11px] font-semibold text-amber-700">This product is not eligible for return.</p>
                               ) : null}
                             </div>
                           </div>

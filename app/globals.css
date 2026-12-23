@@ -5,6 +5,12 @@
 :root {
   /* Clearance for sticky storefront filters and summaries. */
   --site-header-sticky-offset: 8.75rem;
+  /* Shared storefront rhythm: sections, titles, and copy. */
+  --ui-section-y: clamp(3rem, 5vw, 5rem);
+  --ui-title-gap: 0.75rem;
+  --ui-copy-gap: 1rem;
+  --ui-block-gap: 1.5rem;
+  --ui-page-x: clamp(1rem, 4vw, 2rem);
   --background: #fff;
   --foreground: #191819;
   --blush: #fff2ef;
@@ -167,6 +173,34 @@ button:not(:disabled) {
     background: var(--primary);
     color: var(--primary-foreground);
   }
+}
+
+/* Storefront spacing standard: sections, titles, and paragraphs. */
+.ui-section {
+  padding-block: var(--ui-section-y);
+}
+
+.ui-page-hero {
+  padding-block: var(--ui-section-y);
+  padding-inline: var(--ui-page-x);
+}
+
+.ui-crumb {
+  margin-bottom: var(--ui-title-gap);
+}
+
+.site-shell :is(h1, h2, h3) + p,
+.shop-article :is(h1, h2, h3) + p,
+.shop-home :is(h1, h2, h3) + p,
+.shop-heading + .shop-intro,
+.shop-heading + p {
+  margin-top: var(--ui-title-gap);
+}
+
+.site-shell p + p,
+.shop-article p + p,
+.shop-home p + p {
+  margin-top: var(--ui-copy-gap);
 }
 
 /* ============================================================

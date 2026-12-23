@@ -3,19 +3,22 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { CalendarDays, CircleUserRound, Gift, Headphones, Send, ShieldCheck, Truck } from "lucide-react"
-import type { ShopCategory, ShopItem, ShopSection, ShopSections } from "@/lib/shop-content"
+import type { ShopCategory, ShopCombo, ShopFacet, ShopItem, ShopSection } from "@/lib/shop-content"
+import type { ResolvedHomeSection } from "@/lib/homepage"
 import type { StorefrontProduct } from "@/lib/storefront-products"
+import { formatInr } from "@/lib/product-display"
 import { ProductShelf, Rail } from "./ProductShelf"
+import { withRecaptcha } from "@/lib/recaptcha"
 
-function Action({ item }: { item: ShopItem }) {
-  return item.label && item.url ? <Link className="shop-cta" href={item.url}>{item.label}</Link> : null
+function ShopNow() {
+  return <Link className="shop-cta shop-cta-now" href="/products">Shop Now</Link>
 }
 
 function Hero({ section, socials }: { section: ShopSection; socials?: ShopSection }) {
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
   const start = useRef(0)
-  const slides = section.items.filter(s => s.title && s.image)
+  const slides = section.items.filter(s => s.title && (s.image || s.mobileImage))
   const slide = slides[index] ?? slides[0]
   const total = String(slides.length).padStart(2, "0")
   useEffect(() => {
@@ -25,7 +28,8 @@ function Hero({ section, socials }: { section: ShopSection; socials?: ShopSectio
     return () => window.clearInterval(timer)
   }, [paused, slides.length])
   if (!slide) return null
-  return <section className="shop-hero" aria-label={section.title} aria-roledescription="carousel"
+  const align = slide.align || section.align || "left"
+  return <section className="shop-hero" data-align={align} aria-label={section.title} aria-roledescription="carousel"
     onMouseEnter={() => setPaused(true)}
     onMouseLeave={() => setPaused(false)}
     onFocusCapture={() => setPaused(true)}
@@ -45,22 +49,25 @@ function Hero({ section, socials }: { section: ShopSection; socials?: ShopSectio
         </div>
       </div>}
       <div className="shop-hero-copy-inner" key={index}>
-        {slide.eyebrow && <p className="shop-hero-script">{slide.eyebrow}</p>}
+        {(slide.campaign || slide.eyebrow) && <p className="shop-hero-script">{slide.campaign || slide.eyebrow}</p>}
         <h1>{slide.title}</h1>
         {slide.description && <p className="shop-hero-desc">{slide.description}</p>}
-        <Action item={slide} />
+        <ShopNow />
       </div>
     </div>
     <div className="shop-hero-stage">
       {section.title && <p className="shop-hero-collection">{section.title}</p>}
       <div className="shop-hero-hang">
         {slides.map((item, i) => (
-          <figure key={item.image} className={i === index ? "is-active" : ""}>
-            <img
-              src={item.image}
-              alt={i === index ? item.description || item.title || "" : ""}
-              fetchPriority={i === 0 ? "high" : "low"}
-            />
+          <figure key={`${item.image}-${i}`} className={i === index ? "is-active" : ""}>
+            <picture>
+              {item.mobileImage && <source media="(max-width: 700px)" srcSet={item.mobileImage} />}
+              <img
+                src={item.image || item.mobileImage}
+                alt={i === index ? item.description || item.title || "" : ""}
+                fetchPriority={i === 0 ? "high" : "low"}
+              />
+            </picture>
           </figure>
         ))}
       </div>
@@ -71,58 +78,87 @@ function Hero({ section, socials }: { section: ShopSection; socials?: ShopSectio
   </section>
 }
 
-function Categories({ section, categories, large = false }: { section: ShopSection; categories: ShopCategory[]; large?: boolean }) {
-  if (!large) {
-    const entries = section.items.flatMap(item => {
-      const category = categories.find(c => c.slug === item.category)
-      if (!category) return []
-      const image = item.image || category.icon || category.image
-      const name = item.title || category.name
-      return image && name ? [{ slug: category.slug, image, name, tone: item.tone, badge: item.label }] : []
-    })
-    if (!entries.length) return null
-    return <section className="shop-shortcuts">
-      {section.title && <h2 className="shop-heading">{section.title}</h2>}
-      <div>{entries.map(({ slug, image, name, tone, badge }) => <Link key={slug} href={`/products?category=${encodeURIComponent(slug)}`} data-tone={tone || "mint"}>
-        {badge && <span className="shop-shortcut-badge" data-badge={badge.toLowerCase()}>{badge}</span>}
-        <img loading="lazy" src={image} alt="" />
-        <h3>{name}</h3>
-      </Link>)}</div>
-    </section>
-  }
-  const fromCms = section.items.flatMap(item => {
-    const category = categories.find(c => c.slug === item.category)
-    if (!category) return []
-    const image = category.image || category.icon || item.image
-    return image ? [{ ...category, image }] : []
-  })
-  const listed = new Set(fromCms.map(entry => entry.slug))
-  const extras = categories.flatMap(category => {
-    if (listed.has(category.slug)) return []
-    return category.image ? [{ ...category, image: category.image }] : []
-  })
-  const entries = fromCms.length || extras.length ? [...fromCms, ...extras] : []
-  if (!entries.length) return null
-  return <section className="shop-special">
+function SectionIntro({ section }: { section: ShopSection }) {
+  return <>
     {section.title && <h2 className="shop-heading">{section.title}</h2>}
-    <div>{entries.map(({slug, image, name, count}) => <Link key={slug} href={`/products?category=${encodeURIComponent(slug)}`}>
-      <img loading="lazy" src={image} alt="" />
-      <h3>{name}</h3>
-      <span>{count} {count === 1 ? "item" : "items"}</span>
+    {(section.subtitle || section.description) && <p className="shop-intro">{section.subtitle || section.description}</p>}
+  </>
+}
+
+function CategoryGrid({ section, categories }: { section: ShopSection; categories: ShopCategory[] }) {
+  if (!categories.length) return null
+  return <section className="shop-shortcuts shop-home-block">
+    <SectionIntro section={section} />
+    <div>{categories.map((category, index) => {
+      const cms = section.items.find(item => item.category === category.slug)
+      const image = cms?.image || category.icon || category.image
+      return <Link key={category.slug} href={`/shop/category/${encodeURIComponent(category.slug)}`} data-tone={cms?.tone || ["mint","lemon","lilac","peach","blush","cream"][index % 6]}>
+        {cms?.label && <span className="shop-shortcut-badge" data-badge={cms.label.toLowerCase()}>{cms.label}</span>}
+        {image ? <img loading="lazy" src={image} alt="" /> : <span className="shop-facet-mark">{(cms?.title || category.name).slice(0, 1)}</span>}
+        <h3>{cms?.title || category.name}</h3>
+      </Link>
+    })}</div>
+  </section>
+}
+
+function FacetGrid({ section, facets, base }: { section: ShopSection; facets: ShopFacet[]; base: string }) {
+  if (!facets.length) return null
+  return <section className="shop-facets shop-home-block">
+    <SectionIntro section={section} />
+    <div>{facets.map(facet => {
+      const cms = section.items.find(item => item.slug === facet.slug || item.category === facet.slug)
+      return <Link key={facet.slug} href={`${base}/${encodeURIComponent(facet.slug)}`}>
+        {(cms?.image || facet.image) ? <img loading="lazy" src={cms?.image || facet.image || ""} alt="" /> : <span className="shop-facet-mark">{facet.name.slice(0, 1)}</span>}
+        <h3>{cms?.title || facet.name}</h3>
+        <p>{facet.count} {facet.count === 1 ? "product" : "products"}</p>
+      </Link>
+    })}</div>
+  </section>
+}
+
+function ComboGrid({ section, combos }: { section: ShopSection; combos: ShopCombo[] }) {
+  if (!combos.length) return null
+  return <section className="shop-combos shop-home-block">
+    <SectionIntro section={section} />
+    <div>{combos.map(combo => <Link key={combo.id} href={`/combo/${combo.slug}`}>
+      {combo.image && <img loading="lazy" src={combo.image} alt="" />}
+      <h3>{combo.name}</h3>
+      {combo.price != null && <p>{formatInr(combo.price)}</p>}
     </Link>)}</div>
+  </section>
+}
+
+function Routine({ section, products }: { section: ShopSection; products: StorefrontProduct[] }) {
+  return <section className="shop-routine shop-home-block">
+    <SectionIntro section={section} />
+    {section.items.length > 0 && <ol>
+      {section.items.map((item, index) => {
+        const href = item.url || (item.category ? `/shop/category/${encodeURIComponent(item.category)}` : "")
+        if (!href) return null
+        return <li key={`${item.title}-${index}`}>
+          <Link href={href}>
+            <span>{String(index + 1).padStart(2, "0")}</span>
+            {item.image && <img src={item.image} alt="" loading="lazy" />}
+            <h3>{item.title}</h3>
+            {item.description && <p>{item.description}</p>}
+          </Link>
+        </li>
+      })}
+    </ol>}
+    {products.length > 0 && <div className="shop-routine-picks"><ProductShelf section={{ ...section, title: section.label || "Routine picks", items: [] }} products={products} selected={products} compact /></div>}
   </section>
 }
 
 function Stories({ section, reviews }: { section: ShopSection; reviews: ShopItem[] }) {
   const [index, setIndex] = useState(0)
-  const items = reviews.length ? reviews : section.items.filter(i => i.description).slice(0,5)
-  const item = items[index] ?? items[0]
+  const item = reviews[index] ?? reviews[0]
   if (!item) return null
   return <section className="shop-stories">
-    <h2>{reviews.length ? section.title : section.eyebrow}</h2>
+    <h2>{section.title}</h2>
+    {section.subtitle && <p className="shop-intro">{section.subtitle}</p>}
     <div className="shop-story-list">
       <div className="shop-faces">
-        {items.map((entry, i) => <button key={i} aria-label={`Show ${i+1}: ${entry.title || entry.author}`} aria-pressed={i === index} onClick={() => setIndex(i)}>
+        {reviews.map((entry, i) => <button key={i} aria-label={`Show ${i+1}: ${entry.title || entry.author}`} aria-pressed={i === index} onClick={() => setIndex(i)}>
           {entry.image ? <img src={entry.image} loading="lazy" alt="" /> : <CircleUserRound />}
         </button>)}
       </div>
@@ -148,7 +184,7 @@ function Newsletter({ section }: { section: ShopSection }) {
     setMessage("")
     try {
       const res = await fetch("/api/v1/newsletter", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(await withRecaptcha("NEWSLETTER", { email })),
       })
       const data = await res.json()
       if (!res.ok || !data.success) throw new Error()
@@ -161,10 +197,10 @@ function Newsletter({ section }: { section: ShopSection }) {
   return <section className="shop-newsletter">
     {section.image && <img src={section.image} alt="" loading="lazy" />}
     <h2 className="shop-heading">{section.title}</h2>
-    <p>{section.description}</p>
+    <p>{section.subtitle || section.description}</p>
     <form onSubmit={subscribe}>
-      <input type="email" name="email" autoComplete="email" required maxLength={254} aria-label="Email address" placeholder={section.eyebrow} />
-      <button disabled={sending}>{sending ? "…" : section.label}<Send size={15} /></button>
+      <input type="email" name="email" autoComplete="email" required maxLength={254} aria-label="Email address" placeholder={section.eyebrow || "Your email address"} />
+      <button disabled={sending}>{sending ? "…" : section.label || "Submit"}<Send size={15} /></button>
     </form>
     <div role="status">{message}</div>
   </section>
@@ -172,72 +208,81 @@ function Newsletter({ section }: { section: ShopSection }) {
 
 const icons = { truck: Truck, gift: Gift, shield: ShieldCheck, support: Headphones }
 
-export function ShopHome({ sections: s, categories, products, reviews }: {
-  sections: ShopSections; categories: ShopCategory[]; products: StorefrontProduct[]; reviews: ShopItem[]
-}) {
-  const banner = s.promotion
-  return <div className="shop-home">
-    {s.hero && <Hero section={s.hero} socials={s.socials} />}
-    {s.shortcuts && <Categories section={s.shortcuts} categories={categories} />}
-    {s.campaigns && <section className="shop-campaigns">
-      {s.campaigns.items.filter(i => i.image && i.url).map((item,i) => <Link key={i} href={item.url!} data-tone={item.tone}>
-        <img src={item.image} loading="lazy" alt="" />
-        <div>
-          <h2>{item.title}</h2>
-          <p>{item.eyebrow}</p>
-          {item.label && <span>{item.label}</span>}
-        </div>
-      </Link>)}
-    </section>}
-    {s.featured && <ProductShelf section={s.featured} products={products} />}
-    {(s.collections || s.spotlight) && <div className="shop-gold">
-      {s.collections?.image && <img className="shop-gold-bg" src={s.collections.image} alt="" loading="lazy" />}
-      {s.collections && <ProductShelf section={s.collections} products={products} compact />}
-      {s.spotlight && <Categories section={s.spotlight} categories={categories} large />}
-    </div>}
-    {s.testimonials && <Stories section={s.testimonials} reviews={reviews} />}
-    {banner && <section className="shop-promotion">
-      {banner.image && <img src={banner.image} alt="" loading="lazy" />}
-      <div>
-        <p>{banner.eyebrow}</p>
-        <h2>{banner.title}</h2>
-        <strong>{banner.description}</strong>
-        <Action item={banner} />
-      </div>
-      {banner.items[0]?.image && <img src={banner.items[0].image} alt="" loading="lazy" />}
-    </section>}
-    {s.news?.items.length ? <section className="shop-news" id="news">
-      <h2 className="shop-heading">{s.news.title}</h2>
-      <Rail label={s.news.title || "News"} layout="two-up">
-        {s.news.items.filter(i => i.slug && i.title && i.body).map(item => <article key={item.slug}>
-          {item.image && <img src={item.image} alt="" loading="lazy" />}
-          <div>
-            <div className="shop-byline">
-              {item.author && <span><CircleUserRound />{item.author}</span>}
-              {item.date && <span><CalendarDays />{item.date}</span>}
-            </div>
-            <h3>{item.title}</h3>
-            <p>{item.description}</p>
-            <Link href={`/news/${encodeURIComponent(item.slug!)}`} className="shop-cta">{s.news?.label}</Link>
-          </div>
-        </article>)}
-      </Rail>
-    </section> : null}
-    {s.partners?.items.length ? <div className="shop-partners">
-      {s.partners.items.map((item,i) => {
-        if (!item.image) return null
-        const image = <img key={i} loading="lazy" src={item.image} alt={item.title || ""} />
-        return item.url ? <Link key={i} href={item.url}>{image}</Link> : image
-      })}
-    </div> : null}
-    {s.benefits?.items.length ? <div className="shop-benefits">
-      {s.benefits.items.map((item,i) => {
+function WhyKashmora({ section }: { section: ShopSection }) {
+  return <section className="shop-why shop-home-block">
+    <SectionIntro section={section} />
+    {section.description && section.description !== section.subtitle && <p className="shop-intro">{section.description}</p>}
+    {section.items.length > 0 && <div className="shop-benefits">
+      {section.items.map((item, i) => {
         const Icon = icons[item.icon as keyof typeof icons]
         return <div key={i}>
-          {Icon && <Icon />}<h3>{item.title}</h3><p>{item.description}</p>
+          {Icon && <Icon />}
+          <h3>{item.title}</h3>
+          <p>{item.description}</p>
         </div>
       })}
-    </div> : null}
-    {s.newsletter && <Newsletter section={s.newsletter} />}
+    </div>}
+  </section>
+}
+
+function Guides({ section }: { section: ShopSection }) {
+  return <section className="shop-news shop-home-block" id="guides">
+    <SectionIntro section={section} />
+    <Rail label={section.title || "Beauty guides"} layout="two-up">
+      {section.items.map(item => <article key={item.slug}>
+        {item.image && <img src={item.image} alt="" loading="lazy" />}
+        <div>
+          <div className="shop-byline">
+            {item.kind && <span>{item.kind}</span>}
+            {item.author && <span><CircleUserRound />{item.author}</span>}
+            {item.date && <span><CalendarDays />{item.date}</span>}
+          </div>
+          <h3>{item.title}</h3>
+          <p>{item.description}</p>
+          <Link href={`/news/${encodeURIComponent(item.slug!)}`} className="shop-cta">{section.label || "Read guide"}</Link>
+        </div>
+      </article>)}
+    </Rail>
+    <p className="shop-guide-more"><Link href="/guides">View all beauty guides</Link></p>
+  </section>
+}
+
+export function ShopHome({ blocks, products, socials }: {
+  blocks: ResolvedHomeSection[]
+  products: StorefrontProduct[]
+  socials?: ShopSection
+}) {
+  return <div className="shop-home">
+    {blocks.map(block => {
+      switch (block.type) {
+        case "hero":
+          return <Hero key={block.type} section={block.section} socials={socials} />
+        case "categories":
+          return <CategoryGrid key={block.type} section={block.section} categories={block.categories || []} />
+        case "concerns":
+          return <FacetGrid key={block.type} section={block.section} facets={block.facets || []} base="/shop/concern" />
+        case "skin-types":
+          return <FacetGrid key={block.type} section={block.section} facets={block.facets || []} base="/shop/skin-type" />
+        case "ingredients":
+          return <FacetGrid key={block.type} section={block.section} facets={block.facets || []} base="/shop/ingredient" />
+        case "bestsellers":
+        case "featured":
+          return <ProductShelf key={block.type} section={block.section} products={products} selected={block.products} />
+        case "combos":
+          return <ComboGrid key={block.type} section={block.section} combos={block.combos || []} />
+        case "routine":
+          return <Routine key={block.type} section={block.section} products={block.products || []} />
+        case "why":
+          return <WhyKashmora key={block.type} section={block.section} />
+        case "reviews":
+          return <Stories key={block.type} section={block.section} reviews={block.reviews || []} />
+        case "guides":
+          return <Guides key={block.type} section={block.section} />
+        case "newsletter":
+          return <Newsletter key={block.type} section={block.section} />
+        default:
+          return null
+      }
+    })}
   </div>
 }

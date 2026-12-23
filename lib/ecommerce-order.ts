@@ -30,6 +30,7 @@ export type CartItemNormalized = {
   tax: number
   stock: number | null
   weight?: string
+  allowReturn?: boolean
 }
 
 export type AppliedCoupon = {
@@ -88,6 +89,7 @@ const normalizeCartItem = (item: any): CartItemNormalized | null => {
     tax,
     stock: item?.stock == null ? null : toFinite(item.stock, 0),
     weight: item?.weight ? String(item.weight) : undefined,
+    allowReturn: item?.allowReturn === false ? false : item?.allowReturn === true ? true : undefined,
   }
 }
 

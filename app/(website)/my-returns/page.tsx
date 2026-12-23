@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react"
 import { authedFetch } from "@/lib/dashboard-fetch"
 import { useMasterValues } from "@/hooks/useMasterData"
+import { withRecaptcha } from "@/lib/recaptcha"
 
 type ReturnItem = {
   id: string
@@ -65,7 +66,7 @@ export default function MyReturnsPage() {
     try {
       await authedFetch("/api/returns/request-v2", {
         method: "POST",
-        body: JSON.stringify(form),
+        body: JSON.stringify(await withRecaptcha("RETURN", form)),
       })
       await load()
     } catch (e) {

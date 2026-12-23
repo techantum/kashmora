@@ -7,7 +7,7 @@ import { getMasterCache, setMasterCache } from "@/src/server/modules/master/mast
 export async function GET(request: NextRequest) {
   const activeOnly = request.nextUrl.searchParams.get("activeOnly") !== "false"
   const user = optionalAuth(request)
-  const normalizedActiveOnly = user?.role === "super_admin" ? false : activeOnly
+  const normalizedActiveOnly = user?.role === "super_admin" || user?.role === "admin" ? false : activeOnly
   const cacheKey = `all:${user?.role ?? "public"}:${normalizedActiveOnly}`
   const cached = getMasterCache<unknown[]>(cacheKey)
   if (cached) return ok(cached, "Master data fetched")

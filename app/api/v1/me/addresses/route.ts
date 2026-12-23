@@ -7,6 +7,7 @@ import {
   listUserAddresses,
 } from "@/src/server/modules/extended/extended.service"
 import { z } from "zod"
+import { assertRecaptcha } from "@/src/server/modules/security/recaptcha"
 
 const createSchema = z.object({
   label: z.string().optional().nullable(),
@@ -38,6 +39,11 @@ export async function POST(request: NextRequest) {
   const denied = requirePermission(auth.user.role, "addresses.write")
   if (denied) return denied
   const body = await request.json()
+  try {
+    await assertRecaptcha(body, "ADDRESS")
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : "Security check failed", 400)
+  }
   const parsed = createSchema.safeParse(body)
   if (!parsed.success) return fail("Validation failed", 422, parsed.error.flatten())
   try {

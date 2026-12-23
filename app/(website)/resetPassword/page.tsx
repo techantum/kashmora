@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AuthShell, authButton, authField } from "@/components/auth/AuthShell";
+import { withRecaptcha } from "@/lib/recaptcha";
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -31,7 +32,7 @@ function ResetPasswordForm() {
       const res = await fetch("/api/v1/auth/reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: token.trim(), password }),
+        body: JSON.stringify(await withRecaptcha("RESET_PASSWORD", { token: token.trim(), password })),
       });
       const json = (await res.json()) as { success?: boolean; message?: string };
       if (!res.ok || json.success === false) {

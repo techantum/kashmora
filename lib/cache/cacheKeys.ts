@@ -1,5 +1,5 @@
 export const cacheKeys = {
-  categories: () => "cache:v2:categories",
+  categories: () => "cache:v3:categories",
   brands: () => "cache:v1:brands",
   financeSummary: () => "cache:v1:finance:summary",
   dashboardSummary: (scope: string) => `cache:v1:dashboard:summary:${scope}`,

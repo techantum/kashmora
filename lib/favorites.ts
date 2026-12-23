@@ -1,3 +1,5 @@
+import { canonicalFavoriteSlug } from "@/lib/product-display"
+
 const FAVORITES_KEY = "storefront-favorites"
 
 const emitFavoritesUpdated = () => {
@@ -9,7 +11,7 @@ export const getFavoriteSlugs = (): string[] => {
   if (typeof window === "undefined") return []
   try {
     const parsed = JSON.parse(window.localStorage.getItem(FAVORITES_KEY) || "[]")
-    return Array.isArray(parsed) ? parsed : []
+    return Array.isArray(parsed) ? [...new Set(parsed.map((slug) => canonicalFavoriteSlug(String(slug))))] : []
   } catch {
     return []
   }
@@ -22,6 +24,7 @@ export const setFavoriteSlugs = (slugs: string[]) => {
 }
 
 export const toggleFavoriteSlug = async (slug: string): Promise<boolean> => {
+  slug = canonicalFavoriteSlug(slug)
   const existing = getFavoriteSlugs()
   const isFavorite = existing.includes(slug)
   const next = isFavorite ? existing.filter((item) => item !== slug) : [...existing, slug]

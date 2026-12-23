@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { authedFetch, authedPost, authedPatch } from "@/lib/dashboard-fetch";
 import { useLocations } from "@/hooks/useLocations";
 import { toast } from "@/lib/toast";
+import { withRecaptcha } from "@/lib/recaptcha";
 
 type Addr = {
   id: string;
@@ -366,11 +367,12 @@ function ManageAddressContent() {
         isDefault,
       };
 
+      const secured = await withRecaptcha("ADDRESS", payload);
       if (id) {
-        await authedPatch(`/api/v1/me/addresses/${id}`, payload);
+        await authedPatch(`/api/v1/me/addresses/${id}`, secured);
         toast.success("Success", "Address updated successfully.");
       } else {
-        await authedPost("/api/v1/me/addresses", payload);
+        await authedPost("/api/v1/me/addresses", secured);
         toast.success("Success", "Address saved successfully.");
       }
 

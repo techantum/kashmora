@@ -2,6 +2,7 @@ import { signupSchema } from "@/src/server/modules/auth/auth.validator"
 import { signup } from "@/src/server/modules/auth/auth.service"
 import { fail, ok } from "@/src/server/core/http/response"
 import { checkRateLimit } from "@/src/server/middleware/rateLimit"
+import { assertRecaptcha } from "@/src/server/modules/security/recaptcha"
 
 export async function GET() {
   return ok({
@@ -22,6 +23,7 @@ export async function POST(request: Request) {
   if (blocked) return blocked
   try {
     const body = await request.json()
+    if (!body?.isFromAdmin) await assertRecaptcha(body, "SIGNUP")
     const parsed = signupSchema.safeParse(body)
     console.log("Signup data:", parsed.data);
     if (!parsed.success) {

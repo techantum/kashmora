@@ -28,6 +28,11 @@ interface FooterProps {
     section1?: FooterSectionData;
     section2?: FooterSectionData;
     section3?: FooterSectionData;
+    shop?: FooterSectionData;
+    support?: FooterSectionData;
+    about?: FooterSectionData;
+    policies?: FooterSectionData;
+    account?: FooterSectionData;
     copyrightMsg?: string;
   };
   onChange: (value: any) => void;
@@ -38,7 +43,7 @@ export default function FooterSectionEditor({ value = {}, onChange }: FooterProp
     onChange({ ...value, [field]: val });
   };
 
-  const renderLinkSection = (sectionKey: 'section1' | 'section2' | 'section3', label: string) => {
+  const renderLinkSection = (sectionKey: 'section1' | 'section2' | 'section3' | 'shop' | 'support' | 'about' | 'policies' | 'account', label: string) => {
     const section = value[sectionKey] || { title: '', links: [] };
     const links = section.links || [];
 
@@ -210,9 +215,11 @@ export default function FooterSectionEditor({ value = {}, onChange }: FooterProp
 
       <div className="border-t border-border pt-6 space-y-6">
         <Label className="text-sm font-semibold text-foreground block">Footer Link Sections</Label>
-        {renderLinkSection('section1', 'Section 1 (e.g. About)')}
-        {renderLinkSection('section2', 'Section 2 (e.g. Menu)')}
-        {renderLinkSection('section3', 'Section 3 (e.g. Quick Links)')}
+        {renderLinkSection('shop', 'Shop')}
+        {renderLinkSection('support', 'Customer Support')}
+        {renderLinkSection('about', 'About Us')}
+        {renderLinkSection('policies', 'Policies')}
+        {renderLinkSection('account', 'My Account')}
       </div>
     </Card>
   );

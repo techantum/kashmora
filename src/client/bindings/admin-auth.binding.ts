@@ -1,5 +1,6 @@
 import { apiRequest } from "@/src/client/api/http"
 import { persistSession } from "@/lib/auth-session"
+import { withRecaptcha } from "@/lib/recaptcha"
 
 type LoginResponse = {
   success: boolean
@@ -23,7 +24,7 @@ export const bindAdminAuth = () => {
     const password = (document.getElementById("password") as HTMLInputElement | null)?.value ?? ""
 
     try {
-      const response = await apiRequest<LoginResponse>("/api/v1/auth/login", "POST", { email, password })
+      const response = await apiRequest<LoginResponse>("/api/v1/auth/login", "POST", await withRecaptcha("LOGIN", { email, password, portal: "admin" }))
       persistSession({
         accessToken: response.data.accessToken,
         refreshToken: response.data.refreshToken,

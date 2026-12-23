@@ -18,6 +18,7 @@ import { toast } from "../ui/use-toast"
 import { useMasterValues } from "@/hooks/useMasterData"
 import ImageUploader from "@/components/admin/cms/ImageUploader"
 import { normalizeMediaUrl } from "@/lib/storefront-products"
+import { ProductCatalogPanel } from "@/components/dashboard/ProductCatalogPanel"
 
 const mediaSrc = (url?: string | null) => normalizeMediaUrl(url) || (url ?? "").trim()
 
@@ -210,7 +211,7 @@ export function ProductConsolePage({
   const [stockStatus, setStockStatus] = useState<"in_stock" | "out_of_stock">("in_stock")
   const [totalStock, setTotalStock] = useState("0")
   const [variants, setVariants] = useState<Array<{ id?: string; name: string; weight: string; sku: string; price: string; mrp: string; discountPercent: string; stock: string; isDefault: boolean }>>([
-    { name: "250g", weight: "250g", sku: "", price: "", mrp: "", discountPercent: "", stock: "0", isDefault: true },
+    { name: "", weight: "", sku: "", price: "", mrp: "", discountPercent: "", stock: "0", isDefault: true },
   ])
   const [shelfLife, setShelfLife] = useState("")
   const [preparationType, setPreparationType] = useState<"" | "ready_to_eat" | "ready_to_cook">("")
@@ -445,7 +446,7 @@ export function ProductConsolePage({
             stock: String(item.stock ?? 0),
             isDefault: Boolean(item.isDefault) || idx === 0,
           }))
-          : [{ name: "250g", weight: "250g", sku: "", price: "", mrp: "", discountPercent: "", stock: "0", isDefault: true }],
+          : [{ name: "", weight: "", sku: "", price: "", mrp: "", discountPercent: "", stock: "0", isDefault: true }],
       )
       const nextSections =
         (p.sections?.length
@@ -2273,6 +2274,9 @@ export function ProductConsolePage({
             </div>
           </div>
         )}
+        {(mode === "edit" || mode === "view") && productId ? (
+          <ProductCatalogPanel productId={productId} categoryId={categoryId} readOnly={mode === "view"} />
+        ) : null}
         {/* Save or update button */}
         {mode !== "view" && (
           <div className="md:col-span-3">

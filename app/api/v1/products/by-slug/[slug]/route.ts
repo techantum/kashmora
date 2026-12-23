@@ -2,6 +2,7 @@ import { NextRequest } from "next/server"
 import { fail, ok } from "@/src/server/core/http/response"
 import { optionalAuth } from "@/src/server/middleware/optionalAuth"
 import { canAccessProduct, getProductBySlug, applyPromotionToProduct, type ListProductsScope } from "@/src/server/modules/products/products.service"
+import { attachStorefrontPdp } from "@/src/server/modules/products/product-pdp.service"
 import { getProductApiDiagnostics } from "@/src/server/modules/products/products.diagnostics"
 import {
   buildProductBySlugCacheKey,
@@ -248,7 +249,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ slug: s
       product = applyPromotionToProduct(product)
       if (!product) return null
       if (!canAccessProduct(product, scope)) return null
-      return product
+      return attachStorefrontPdp(product)
     }
 
     const cached = await getProductCache<any>(cacheKey, PRODUCT_BY_SLUG_STALE_MS)

@@ -11,6 +11,8 @@ import { toast } from "@/lib/toast";
 import { Lock, Mail, Shield, Eye, EyeOff } from "lucide-react";
 import { OtpVerification } from "./otp/OtpVerification";
 import { AuthShell, authButton, authField, authTab } from "./auth/AuthShell";
+import { withRecaptcha } from "@/lib/recaptcha";
+import { GoogleLoginButton } from "./auth/GoogleLoginButton";
 
 type Portal = "website" | "admin";
 
@@ -99,7 +101,7 @@ export default function AuthLoginCard({
       const response = await fetch("/api/v1/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, portal }),
+        body: JSON.stringify(await withRecaptcha("LOGIN", { email, password, portal })),
       });
       const payload = (await response.json()) as LoginResponse;
 
@@ -134,8 +136,8 @@ export default function AuthLoginCard({
       } else {
         router.push(getRedirectUrl());
       }
-    } catch {
-      setError("Unable to login. Please try again.");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Unable to login. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -148,7 +150,8 @@ export default function AuthLoginCard({
     try {
       const res = await fetch("/api/auth/otp/send", {
         method: "POST",
-        body: JSON.stringify({ mobile: phone, purpose: "LOGIN" }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(await withRecaptcha("OTP_SEND", { mobile: phone, purpose: "LOGIN" })),
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.message);
@@ -166,7 +169,8 @@ export default function AuthLoginCard({
     try {
       const res = await fetch("/api/auth/otp/verify", {
         method: "POST",
-        body: JSON.stringify({ mobile: phone, code, purpose: "LOGIN" }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(await withRecaptcha("OTP_VERIFY", { mobile: phone, code, purpose: "LOGIN" })),
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.message);
@@ -254,11 +258,40 @@ export default function AuthLoginCard({
           onResend={async () => {
             await fetch("/api/auth/otp/send", {
               method: "POST",
-              body: JSON.stringify({ mobile: phone, purpose: "LOGIN" }),
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(await withRecaptcha("OTP_SEND", { mobile: phone, purpose: "LOGIN" })),
             });
           }}
           isLoading={loading}
           errorMessage={error}
+        />
+      )}
+      {portal === "website" && (
+        <GoogleLoginButton
+          disabled={loading}
+          onError={setError}
+          onSuccess={async (payload) => {
+            persistSession({
+              accessToken: payload.accessToken,
+              refreshToken: payload.refreshToken,
+              role: payload.user.role,
+              user: payload.user,
+            })
+            const pendingSlug = window.localStorage.getItem("storefront_pending_wishlist_slug")
+            if (pendingSlug) {
+              try {
+                const favorites = getFavoriteSlugs()
+                if (!favorites.includes(pendingSlug)) {
+                  await toggleFavoriteSlug(pendingSlug)
+                  toast.success("Added to favorites", "Product added to your wishlist.")
+                }
+                window.localStorage.removeItem("storefront_pending_wishlist_slug")
+              } catch (e) {
+                console.error("Failed to add pending wishlist item:", e)
+              }
+            }
+            router.push(getRedirectUrl())
+          }}
         />
       )}
     </AuthShell>

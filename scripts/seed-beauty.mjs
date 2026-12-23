@@ -19,14 +19,14 @@ const categoryMedia = {
   facial: ["spa", "icon-facial"], "skin-care": ["skin-care", "icon-lotion"], "body-care": ["deodorant", "icon-body-care"],
 }
 const products = [
-  ["foundation-brush", "Single Foundation Brush", 820, 10, ["powder", "makeup", "cosmetics"], "A compact, densely packed brush for blending foundation and finishing powder."],
-  ["brushes", "Professional Makeup Brushes", 389, 0, ["powder", "makeup"], "A collection of brushes for applying powder, blush and eye colour."],
+  ["foundation-brush", "Single Foundation Brush", 820, 10, ["makeup", "cosmetics"], "A compact, densely packed brush for blending foundation and finishing powder."],
+  ["brushes", "Professional Makeup Brushes", 389, 0, ["makeup"], "A collection of brushes for applying powder, blush and eye colour."],
   ["brush-set", "Makeup Brush Set", 389, 0, ["makeup", "cosmetics"], "Face and eye brushes with a matching holder for your dressing table."],
-  ["lip-gloss", "Velvet Matte Lipstick", 289, 0, ["lipstick", "makeup", "cosmetics"], "A warm rose lip colour with a soft matte finish."],
+  ["velvet-matte-lipstick", "Velvet Matte Lipstick", 289, 0, ["lipstick", "makeup", "cosmetics"], "A warm rose lip colour with a soft matte finish."],
   ["mascara", "Black Mascara", 145, 0, ["mascara", "makeup", "cosmetics"], "A deep black mascara with a tapered wand for defining individual lashes."],
   ["moisturiser", "Herbal Facial Moisturiser", 400, 25, ["lotion", "skin-care", "facial"], "A lightweight face cream for the moisturising step of your routine."],
   ["face-pack", "Clay Face Pack", 375, 20, ["skin-care", "facial"], "A selection of clay masks for an at-home facial."],
-  ["deodorant", "Active Original Deodorant", 470, 30, ["body-care", "lotion"], "A lightly scented spray in a compact pump bottle."],
+  ["deodorant", "Active Original Deodorant", 470, 30, ["body-care"], "A lightly scented spray in a compact pump bottle."],
 ]
 
 async function catalog() {
@@ -45,9 +45,9 @@ async function catalog() {
     const { rowCount } = await client.query(`INSERT INTO "Product"
       (id,slug,name,sku,description,thumbnail,price,"basePrice","discountPercent",status,"isActive",
        "isFeatured","isBestSeller","totalStock","stockStatus",type,weight,"createdAt","updatedAt")
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'published',true,$10,$11,20,'in_stock','simple','100 g',
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'published',true,$10,$11,20,'in_stock','simple',NULL,
         now() - $12::int * interval '1 minute',now()) ON CONFLICT DO NOTHING`,
-      [id,slug,name,`BEAUTY-${index+1}`,description,image(slug),base*(100-discount)/100,base,discount,
+      [id,slug,name,`BEAUTY-${index+1}`,description,image(slug === "velvet-matte-lipstick" ? "lip-gloss" : slug),base*(100-discount)/100,base,discount,
         index >= 5 || index === 4, [0,2,3,5].includes(index),index])
     if (!rowCount) continue
     for (const group of groups) {
@@ -99,7 +99,7 @@ const home = {
     campaign("Natural Makeup","The brush edit","natural","makeup","green"),
     campaign("Skin Care","Essentials","skin","skin-care","peach"),
   ] },
-  featured: { title:"Awesome &\nUnique Features", source:"new",
+  featured: { title:"Featured products", source:"featured",
     description:"Explore the {{store_name}} edit, from brushes for a smooth base to the finishing touches for eyes and lips." },
   collections: { title:"Gorgeous Famous Products", image:image("gold"), items:[
     {title:"Trending",source:"featured"}, {title:"Best Seller",source:"bestsellers"}, {title:"New Products",source:"new"},
@@ -112,7 +112,7 @@ const home = {
     ["Finishing powder","Try a fine layer of powder on the areas where you notice shine. Leave the rest of the face bare for a softer finish."],
     ["A simple eye look","Sweep a neutral colour over the lid, then blend a slightly deeper shade along the outer corner with a clean brush."],
   ].map(([title,description],i) => ({title,description,author:"{{store_name}} editors",image:image(`avatar-${i+1}`)})) },
-  promotion: { title:"Trend In Fashion", eyebrow:"The beauty edit", description:"Best Kept\nSecrets",
+  promotion: { title:"The beauty edit", eyebrow:"Kashmora", description:"Best Kept\nSecrets",
     image:image("mirror"), items:[{image:image("compact")}], label:"Shop Now", url:browse("makeup") },
   news: { title:"Our Latest News", label:"Read more", items:[
     article("Choosing your foundation finish","foundation-finish","editorial",
@@ -125,7 +125,7 @@ const home = {
       "Three shapes can cover an everyday makeup routine. Find the ones that work with the textures you like.",
       "Choose a dense brush for creams, a soft rounded brush for powder and a small tapered brush for eyes. A brush should feel comfortable against the skin and fit the area you want to cover.\n\nKeep clean brushes separate from used ones and let them dry completely before storing them."),
   ] },
-  partners: { items:["Lotus Beauty Spa","Beauty Spa","Polished Nail Spa","Ravania","Beauty Body"].map((title,i) => ({title,image:image(`partner-${i+1}`)})) },
+  partners: { items:[] },
   benefits: { items:[
     {icon:"truck",title:"Delivery",description:"Review delivery charges for your address at checkout."},
     {icon:"gift",title:"Special Offers",description:"Look for the sale label to see discounted products."},

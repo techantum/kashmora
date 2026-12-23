@@ -8,7 +8,7 @@ import { clearMasterCache } from "@/src/server/modules/master/master.cache"
 export async function POST(request: NextRequest) {
   const auth = requireAuth(request)
   if ("status" in auth) return auth
-  if (auth.user.role !== "super_admin") return fail("Forbidden", 403)
+  if (auth.user.role !== "super_admin" && auth.user.role !== "admin") return fail("Forbidden", 403)
   const body = await request.json()
   const parsed = createMasterGroupSchema.safeParse(body)
   if (!parsed.success) return fail("Validation failed", 422, parsed.error.flatten())

@@ -206,14 +206,14 @@ export default function MasterDataPage() {
 
   return (
     <section className="mx-auto max-w-7xl space-y-4">
-      {roleLoaded && role !== "super_admin" ? (
+      {roleLoaded && role !== "super_admin" && role !== "admin" ? (
         <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
-          Only super admin can manage master data.
+          Admin access is required to manage master data.
         </p>
       ) : null}
       <div>
         <h1 className="font-melon text-2xl font-bold text-foreground">Master Data</h1>
-        <p className="text-sm text-muted-foreground">Super admin controlled master groups and values.</p>
+        <p className="text-sm text-muted-foreground">Reusable beauty and operational master groups and values.</p>
       </div>
 
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
@@ -229,7 +229,7 @@ export default function MasterDataPage() {
           <input className="w-full rounded border px-3 py-2 text-sm" placeholder="Key (e.g. PRODUCT_WEIGHT)" value={groupKey} onChange={(e) => setGroupKey(e.target.value)} />
           <input className="w-full rounded border px-3 py-2 text-sm" placeholder="Name" value={groupName} onChange={(e) => setGroupName(e.target.value)} />
           <input className="w-full rounded border px-3 py-2 text-sm" placeholder="Description" value={groupDescription} onChange={(e) => setGroupDescription(e.target.value)} />
-          <button disabled={saving || role !== "super_admin"} className="rounded-full bg-primary-strong px-4 py-2 text-xs font-semibold uppercase text-white disabled:opacity-40">Create Group</button>
+          <button disabled={saving || (role !== "super_admin" && role !== "admin")} className="rounded-full bg-primary-strong px-4 py-2 text-xs font-semibold uppercase text-white disabled:opacity-40">Create Group</button>
         </form>
 
         <div className="rounded-2xl border border-border bg-white p-4 shadow-sm space-y-2">
@@ -260,7 +260,7 @@ export default function MasterDataPage() {
               <button
                 type="button"
                 onClick={() => void toggleGroup()}
-                disabled={saving || role !== "super_admin"}
+                disabled={saving || (role !== "super_admin" && role !== "admin")}
                 className="rounded-full border px-3 py-1 text-xs disabled:opacity-40"
               >
                 {activeGroup.isActive ? "Deactivate Group" : "Activate Group"}
@@ -268,7 +268,7 @@ export default function MasterDataPage() {
               <button
                 type="button"
                 onClick={() => void removeGroup()}
-                disabled={saving || role !== "super_admin"}
+                disabled={saving || (role !== "super_admin" && role !== "admin")}
                 className="rounded-full border border-red-200 px-3 py-1 text-xs text-red-700 disabled:opacity-40"
               >
                 Delete Group
@@ -279,7 +279,7 @@ export default function MasterDataPage() {
             <input className="rounded border px-3 py-2 text-sm" placeholder="Label" value={valueLabel} onChange={(e) => setValueLabel(e.target.value)} />
             <input className="rounded border px-3 py-2 text-sm" placeholder="Value" value={valueValue} onChange={(e) => setValueValue(e.target.value)} />
             <input className="rounded border px-3 py-2 text-sm" type="number" placeholder="Sort order" value={valueSortOrder} onChange={(e) => setValueSortOrder(e.target.value)} />
-            <button disabled={saving || role !== "super_admin"} className="rounded-full bg-primary-strong px-4 py-2 text-xs font-semibold uppercase text-white disabled:opacity-40">Add Value</button>
+            <button disabled={saving || (role !== "super_admin" && role !== "admin")} className="rounded-full bg-primary-strong px-4 py-2 text-xs font-semibold uppercase text-white disabled:opacity-40">Add Value</button>
           </form>
           <div className="space-y-2">
             {(activeGroup.values ?? []).map((value) => (
@@ -292,7 +292,7 @@ export default function MasterDataPage() {
                     type="button"
                     onClick={() => void shiftSort(value.id, value.sortOrder, -1)}
                     className="rounded-full border px-3 py-1 text-xs disabled:opacity-40"
-                    disabled={role !== "super_admin"}
+                    disabled={role !== "super_admin" && role !== "admin"}
                   >
                     Up
                   </button>
@@ -300,7 +300,7 @@ export default function MasterDataPage() {
                     type="button"
                     onClick={() => void shiftSort(value.id, value.sortOrder, 1)}
                     className="rounded-full border px-3 py-1 text-xs disabled:opacity-40"
-                    disabled={role !== "super_admin"}
+                    disabled={role !== "super_admin" && role !== "admin"}
                   >
                     Down
                   </button>
@@ -308,7 +308,7 @@ export default function MasterDataPage() {
                     type="button"
                     onClick={() => void toggleValue(value.id, value.isActive)}
                     className="rounded-full border px-3 py-1 text-xs disabled:opacity-40"
-                    disabled={role !== "super_admin"}
+                    disabled={role !== "super_admin" && role !== "admin"}
                   >
                     {value.isActive ? "Deactivate" : "Activate"}
                   </button>
@@ -316,7 +316,7 @@ export default function MasterDataPage() {
                     type="button"
                     onClick={() => void removeValue(value.id)}
                     className="rounded-full border border-red-200 px-3 py-1 text-xs text-red-700 disabled:opacity-40"
-                    disabled={role !== "super_admin"}
+                    disabled={role !== "super_admin" && role !== "admin"}
                   >
                     Delete
                   </button>

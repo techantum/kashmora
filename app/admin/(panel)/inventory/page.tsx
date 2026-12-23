@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation"
+import { InventoryManagementPage } from "@/components/dashboard/InventoryManagementPage"
 
 export default function AdminInventoryPage() {
-  redirect("/admin/products")
+  return <InventoryManagementPage />
 }

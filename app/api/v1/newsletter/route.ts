@@ -3,10 +3,16 @@ import { pgQuery } from "@/src/server/db/pg"
 import { requireAuth } from "@/src/server/middleware/auth"
 import { requirePermission } from "@/src/server/middleware/rbac"
 import { z } from "zod"
+import { assertRecaptcha } from "@/src/server/modules/security/recaptcha"
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => null)
+    try {
+      await assertRecaptcha(body, "NEWSLETTER")
+    } catch (error) {
+      return NextResponse.json({ success: false, message: error instanceof Error ? error.message : "Security check failed" }, { status: 400 });
+    }
     const email = z.string().trim().toLowerCase().email().max(254).safeParse(body?.email)
     if (!email.success) {
       return NextResponse.json({ success: false, message: "Enter a valid email address" }, { status: 400 });

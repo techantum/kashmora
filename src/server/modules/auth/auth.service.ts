@@ -131,6 +131,93 @@ const issueAuthTokens = async (input: {
   }
 }
 
+export const loginWithGoogle = async (credential: string) => {
+  const clientId =
+    process.env.GOOGLE_OAUTH_CLIENT_ID || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID || ""
+  if (!clientId) throw new Error("Google login is not configured")
+
+  const tokenResponse = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`)
+  const profile = (await tokenResponse.json()) as {
+    aud?: string
+    email?: string
+    email_verified?: string | boolean
+    name?: string
+    sub?: string
+    error_description?: string
+  }
+  if (!tokenResponse.ok || profile.aud !== clientId) {
+    throw new Error(profile.error_description || "Google login failed")
+  }
+  const email = profile.email?.trim().toLowerCase()
+  const googleId = profile.sub
+  const verified = profile.email_verified === true || profile.email_verified === "true"
+  if (!email || !googleId || !verified) throw new Error("Google account email is not verified")
+
+  const existing = await pgQuery<{
+    id: string
+    email: string
+    name: string
+    status: string
+    role: string | null
+    googleId: string | null
+  }>(
+    `
+      SELECT u.id, u.email, u.name, u.status, u."googleId", r."key" as role
+      FROM "User" u
+      LEFT JOIN "UserRole" ur ON ur."userId" = u.id
+      LEFT JOIN "Role" r ON r.id = ur."roleId"
+      WHERE lower(u.email) = lower($1) OR u."googleId" = $2
+      ORDER BY u."updatedAt" DESC
+      LIMIT 1
+    `,
+    [email, googleId],
+  )
+
+  let user = existing[0]
+  if (!user) {
+    const passwordHash = await hashPassword(crypto.randomUUID())
+    const created = await pgTx(async (client) => {
+      const roleId = crypto.randomUUID()
+      const roleRes = await client.query(
+        `
+          INSERT INTO "Role" (id, "key", name)
+          VALUES ($1, $2, $3)
+          ON CONFLICT ("key") DO UPDATE SET name = EXCLUDED.name
+          RETURNING id
+        `,
+        [roleId, ROLE_KEYS.CUSTOMER, "customer"],
+      )
+      const userId = crypto.randomUUID()
+      const inserted = await client.query(
+        `
+          INSERT INTO "User" (id, email, "passwordHash", name, status, "googleId", "createdAt", "updatedAt")
+          VALUES ($1, $2, $3, $4, 'active', $5, now(), now())
+          RETURNING id, email, name, status, "googleId"
+        `,
+        [userId, email, passwordHash, profile.name?.trim() || email.split("@")[0], googleId],
+      )
+      await client.query(`INSERT INTO "UserRole" ("userId", "roleId") VALUES ($1, $2) ON CONFLICT DO NOTHING`, [
+        userId,
+        roleRes.rows[0].id,
+      ])
+      return inserted.rows[0] as { id: string; email: string; name: string; status: string; googleId: string }
+    })
+    user = { ...created, role: ROLE_KEYS.CUSTOMER }
+  } else if (!user.googleId) {
+    await pgQuery(`UPDATE "User" SET "googleId" = $1, "updatedAt" = now() WHERE id = $2`, [googleId, user.id])
+  }
+
+  if (user.status === "suspended") throw new Error("Account is suspended. Please contact support.")
+  const role = user.role ?? ROLE_KEYS.CUSTOMER
+  assertPortalAccess(role, "website")
+  return issueAuthTokens({
+    userId: user.id,
+    email: user.email,
+    role,
+    name: user.name,
+  })
+}
+
 export const login = async (email: string, password: string) => {
   const rows = await pgQuery<{
     id: string

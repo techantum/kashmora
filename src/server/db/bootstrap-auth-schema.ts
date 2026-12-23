@@ -29,6 +29,8 @@ export const bootstrapAuthSchema = async () => {
   `)
 
   await pgQuery(`CREATE UNIQUE INDEX IF NOT EXISTS "User_email_key" ON "User"("email");`)
+  await pgQuery(`ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "googleId" TEXT;`)
+  await pgQuery(`CREATE UNIQUE INDEX IF NOT EXISTS "User_googleId_key" ON "User" ("googleId") WHERE "googleId" IS NOT NULL;`)
 
   await pgQuery(`
     CREATE TABLE IF NOT EXISTS "Role" (

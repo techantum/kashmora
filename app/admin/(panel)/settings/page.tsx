@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import BrandAppearanceSettings from "@/components/admin/BrandAppearanceSettings";
+import { AdminSecondaryLayout } from "@/components/dashboard/AdminSecondaryLayout";
 import { normalizeMediaUrl } from "@/lib/storefront-products";
 
 type SettingRow = {
@@ -297,53 +298,19 @@ export default function AdminSettingsPage() {
         </button>
       </div>
 
-      <div className="flex gap-4 border-b border-border">
-        <button
-          className={`pb-2 text-sm font-semibold cursor-pointer transition-colors ${activeTab === 'generic' ? 'border-b-2 border-primary-strong text-primary-strong' : 'text-muted-foreground hover:text-foreground'}`}
-          onClick={() => setActiveTab('generic')}
-        >
-          Generic Settings
-        </button>
-        <button
-          className={`pb-2 text-sm font-semibold cursor-pointer transition-colors ${activeTab === 'locations' ? 'border-b-2 border-primary-strong text-primary-strong' : 'text-muted-foreground hover:text-foreground'}`}
-          onClick={() => setActiveTab('locations')}
-        >
-          Location Management
-        </button>
-        <button
-          className={`pb-2 text-sm font-semibold cursor-pointer transition-colors ${activeTab === 'seo' ? 'border-b-2 border-primary-strong text-primary-strong' : 'text-muted-foreground hover:text-foreground'}`}
-          onClick={() => setActiveTab('seo')}
-        >
-          Brand & SEO
-        </button>
-        {role === "super_admin" && (
-          <button
-            className={`pb-2 text-sm font-semibold cursor-pointer transition-colors ${activeTab === 'appearance' ? 'border-b-2 border-primary-strong text-primary-strong' : 'text-muted-foreground hover:text-foreground'}`}
-            onClick={() => setActiveTab('appearance')}
-          >
-            Appearance
-          </button>
-        )}
-        <button
-          className={`pb-2 text-sm font-semibold cursor-pointer transition-colors ${activeTab === 'tax' ? 'border-b-2 border-primary-strong text-primary-strong' : 'text-muted-foreground hover:text-foreground'}`}
-          onClick={() => setActiveTab('tax')}
-        >
-          Tax Settings
-        </button>
-        <button
-          className={`pb-2 text-sm font-semibold cursor-pointer transition-colors ${activeTab === 'cart' ? 'border-b-2 border-primary-strong text-primary-strong' : 'text-muted-foreground hover:text-foreground'}`}
-          onClick={() => setActiveTab('cart')}
-        >
-          Cart Settings
-        </button>
-        {/* <button
-          className={`pb-2 text-sm font-semibold cursor-pointer transition-colors ${activeTab === 'master_data' ? 'border-b-2 border-primary-strong text-primary-strong' : 'text-muted-foreground hover:text-foreground'}`}
-          onClick={() => setActiveTab('master_data')}
-        >
-          Dropdowns 
-        </button> */}
-      </div>
-
+      <AdminSecondaryLayout
+        menuLabel="Settings"
+        activeId={activeTab}
+        onChange={(id) => setActiveTab(id as typeof activeTab)}
+        items={[
+          { id: "generic", label: "Generic Settings" },
+          { id: "locations", label: "Location Management" },
+          { id: "seo", label: "Brand & SEO" },
+          ...(role === "super_admin" ? [{ id: "appearance", label: "Appearance" }] : []),
+          { id: "tax", label: "Tax Settings" },
+          { id: "cart", label: "Cart Settings" },
+        ]}
+      >
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
       {loading && <p className="text-sm text-muted-foreground">Loading…</p>}
 
@@ -636,6 +603,7 @@ export default function AdminSettingsPage() {
           )}
         </div>
       )}
+      </AdminSecondaryLayout>
     </section>
   );
 }

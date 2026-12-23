@@ -24,7 +24,6 @@ import {
   listOrdersSupabaseBasic,
   mirrorOrderStatusSupabase,
   orderExistsByIdSupabase,
-  reserveInventorySupabase,
   setOrderCancelReasonSupabase,
   setOrderReturnReasonSupabase,
   upsertCodSettlementSupabase,
@@ -33,6 +32,13 @@ import {
 } from "@/src/lib/db/orders"
 import { logger } from "@/lib/logger"
 import { enqueueOutboxEvent } from "@/src/server/modules/integrations/outbox.service"
+import {
+  attachOrderItemsToAllocations,
+  commitReservationForOrder,
+  getSellableQuantity,
+  releaseReservationForOrder,
+  reserveStockForOrder,
+} from "@/src/server/modules/inventory/inventory.service"
 import { assertMasterValueExists } from "@/src/server/modules/master/master.service"
 import { syncOrderStatusFromShiprocket } from "@/src/server/modules/integrations/shiprocket.service"
 import { safeSyncOrderShipmentToShiprocket } from "@/src/server/modules/shipping/shiprocket.orders"
@@ -615,10 +621,17 @@ export const createOrderFromCheckout = async (input: {
       if (!chosen) {
         throw new Error(`Variant is required for product: ${p.slug}`)
       }
-      if (chosen.stock < line.quantity) {
+      const sellable = await getSellableQuantity(p.id, chosen.id)
+      if (sellable < line.quantity) {
         throw new Error("Product is out of stock.")
       }
       unit = Number(chosen.price)
+    }
+    if (p.type !== "variant") {
+      const sellable = await getSellableQuantity(p.id, variantId)
+      if (sellable < line.quantity) {
+        throw new Error("Product is out of stock.")
+      }
     }
     const lineTotal = Number((unit * line.quantity).toFixed(2))
     const lineTax = Math.max(0, Number(line.tax ?? 0))
@@ -655,8 +668,6 @@ export const createOrderFromCheckout = async (input: {
   }
 
   const total = Math.max(subtotal + shipping + taxTotal - discount, 0)
-
-  await reserveInventorySupabase(lines.map((line) => ({ productId: line.productId, variantId: line.variantId, quantity: line.quantity })))
 
   const orderData = {
     userId: input.userId ?? null,
@@ -698,6 +709,21 @@ export const createOrderFromCheckout = async (input: {
 
   const created = await createOrderWithItemsSupabase({ orderData, itemRows })
   if (!created) throw new Error("Supabase order insert failed")
+
+  try {
+    await reserveStockForOrder(
+      created.id,
+      lines.map((line) => ({ productId: line.productId, variantId: line.variantId, quantity: line.quantity })),
+    )
+    await attachOrderItemsToAllocations(created.id)
+    if (input.gateway.trim().toLowerCase() === "cod" || String(input.paymentStatus ?? "").toLowerCase() === "paid") {
+      await commitReservationForOrder(created.id)
+    }
+  } catch (error) {
+    await releaseReservationForOrder(created.id, "Order reservation failed").catch(() => null)
+    await mirrorOrderStatusSupabase(created.id, "cancelled").catch(() => null)
+    throw error
+  }
 
   // Use the data we already have instead of a heavy re-fetch to avoid timeouts
   const order = {
@@ -1044,6 +1070,26 @@ export const updateOrderStatus = async (
   const order = await getOrderByIdSupabaseBasic(id)
   if (!order) throw new Error("Order not found after status update")
   console.log(`[STATUS UPDATE SUCCESS] Order ID: ${order.id}, Final Persisted Status: ${order.status}`)
+
+  if (status === "payment_success" || status === "confirmed") {
+    const committed = await commitReservationForOrder(id)
+    if (!committed.committed) {
+      const items = Array.isArray(order.items) ? order.items : []
+      await reserveStockForOrder(
+        id,
+        items.map((item) => ({
+          productId: String(item.productId),
+          variantId: item.variantId ? String(item.variantId) : null,
+          quantity: Number(item.quantity ?? 0),
+          orderItemId: String(item.id),
+        })),
+      )
+      await commitReservationForOrder(id)
+    }
+  }
+  if (status === "cancelled" || status === "failed") {
+    await releaseReservationForOrder(id, status === "failed" ? "Payment failed" : "Order cancelled")
+  }
 
   await logActivity({
     actorId: actorId ?? undefined,

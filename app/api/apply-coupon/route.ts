@@ -3,10 +3,16 @@ import { fail, ok } from "@/src/server/core/http/response"
 import { optionalAuth } from "@/src/server/middleware/optionalAuth"
 import { applyCouponV2Schema } from "@/src/server/modules/commerce-extensions/coupons.validator"
 import { calculateOffers } from "@/src/server/modules/offers/offers.service"
+import { assertRecaptcha } from "@/src/server/modules/security/recaptcha"
 
 export async function POST(request: NextRequest) {
   const auth = optionalAuth(request)
   const body = await request.json()
+  try {
+    await assertRecaptcha(body, "COUPON")
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : "Security check failed", 400)
+  }
   const parsed = applyCouponV2Schema.safeParse({
     ...body,
     userId: auth?.sub ?? body.userId ?? null,

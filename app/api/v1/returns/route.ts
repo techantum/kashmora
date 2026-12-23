@@ -64,6 +64,12 @@ export async function POST(request: NextRequest) {
   const denied = requirePermission(auth.user.role, "returns.create")
   if (denied) return denied
   const body = await request.json()
+  try {
+    const { assertRecaptcha } = await import("@/src/server/modules/security/recaptcha")
+    await assertRecaptcha(body, "RETURN")
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : "Security check failed", 400)
+  }
   const parsed = createSchema.safeParse(body)
   if (!parsed.success) return fail("Validation failed", 422, parsed.error.flatten())
 

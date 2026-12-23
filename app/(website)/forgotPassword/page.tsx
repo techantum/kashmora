@@ -6,6 +6,7 @@ import { Shield, Mail, Phone } from "lucide-react";
 import { OtpVerification } from "@/components/otp/OtpVerification";
 import { toast } from "sonner";
 import { AuthShell, authButton, authField, authTab } from "@/components/auth/AuthShell";
+import { withRecaptcha } from "@/lib/recaptcha";
 
 export default function ForgotPasswordPage() {
   const [method, setMethod] = useState<"email" | "mobile">("email");
@@ -23,7 +24,7 @@ export default function ForgotPasswordPage() {
       const res = await fetch("/api/v1/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify(await withRecaptcha("FORGOT_PASSWORD", { email })),
       });
       if (!res.ok) throw new Error("Request failed");
       setStep("done");
@@ -41,7 +42,8 @@ export default function ForgotPasswordPage() {
     try {
       const res = await fetch("/api/auth/otp/send", {
         method: "POST",
-        body: JSON.stringify({ mobile: phone, purpose: "RESET_PASSWORD" }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(await withRecaptcha("OTP_SEND", { mobile: phone, purpose: "RESET_PASSWORD" })),
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.message);
@@ -65,12 +67,13 @@ export default function ForgotPasswordPage() {
     try {
       const res = await fetch("/api/auth/otp/verify", {
         method: "POST",
-        body: JSON.stringify({
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(await withRecaptcha("OTP_VERIFY", {
           mobile: phone,
           code: (window as any)._otpCode,
           purpose: "RESET_PASSWORD",
           newPassword,
-        }),
+        })),
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.message);
@@ -131,7 +134,8 @@ export default function ForgotPasswordPage() {
               onResend={async () => {
                 await fetch("/api/auth/otp/send", {
                   method: "POST",
-                  body: JSON.stringify({ mobile: phone, purpose: "RESET_PASSWORD" }),
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(await withRecaptcha("OTP_SEND", { mobile: phone, purpose: "RESET_PASSWORD" })),
                 });
               }}
               isLoading={loading}

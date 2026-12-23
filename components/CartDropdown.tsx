@@ -3,6 +3,7 @@
 import Image from "next/image"
 import Link from "next/link"
 import { AnimatePresence, m, useReducedMotion } from "framer-motion"
+import { displayPackSize } from "@/lib/product-display"
 
 interface CartItem {
   id: string
@@ -52,9 +53,11 @@ export default function CartDropdown({ items, total, open, onIncrement, onDecrem
 
                         <div className="flex-1">
                           <p className="mb-1 font-heading text-xs font-medium text-black">{item.name}</p>
+                          {displayPackSize(item.weight) && (
                           <p className="text-xs text-gray-500">
-                            <span className="font-heading text-xs font-medium text-black">{item.weight}</span>
+                            <span className="font-heading text-xs font-medium text-black">{displayPackSize(item.weight)}</span>
                           </p>
+                          )}
                           <div className="mt-2 flex items-center gap-2">
                             <button
                               onClick={() => onDecrement(item.id)}

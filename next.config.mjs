@@ -23,6 +23,20 @@ const nextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      {
+        source: "/product/lip-gloss",
+        destination: "/product/velvet-matte-lipstick",
+        permanent: true,
+      },
+      {
+        source: "/shop",
+        destination: "/products",
+        permanent: false,
+      },
+    ]
+  },
   async headers() {
     return [
       {

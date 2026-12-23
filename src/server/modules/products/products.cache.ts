@@ -2,7 +2,7 @@ import { env } from "@/src/server/core/config/env"
 import { redis } from "@/src/server/db/redis"
 
 const memoryStore = new Map<string, { at: number; value: string }>()
-const PRODUCT_CACHE_PREFIX = "products:v1"
+const PRODUCT_CACHE_PREFIX = "products:v2"
 
 let redisReady = false
 let redisInitAttemptedAt = 0

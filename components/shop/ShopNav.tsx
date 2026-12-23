@@ -6,7 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { ChevronDown, Heart, Menu, Search, ShoppingCart, User, X } from "lucide-react"
 import { useSearch } from "@/hooks/useSearch"
 import { BrandLogo } from "@/components/BrandLogo"
-import type { ShopCategory, ShopItem, ShopSections } from "@/lib/shop-content"
+import type { ShopItem, ShopNavLink, ShopSections } from "@/lib/shop-content"
+import { announcementMessages } from "@/lib/homepage"
 import { useBrandName } from "@/components/providers/brand-provider"
 import LocationDropdown from "../LocationDropdown"
 import CartDropdown from "../CartDropdown"
@@ -14,7 +15,7 @@ import type { CartItem } from "@/lib/cart"
 
 type Props = {
   sections: ShopSections
-  categories: ShopCategory[]
+  nav: ShopNavLink[]
   cart: CartItem[]
   cartOpen: boolean
   openCart: () => void
@@ -26,18 +27,39 @@ type Props = {
   logout: () => void
 }
 
-function target(item: ShopItem) {
-  return item.category ? `/products?category=${encodeURIComponent(item.category)}` : item.url
+function AnnouncementBar({ items }: { items: ShopItem[] }) {
+  const [index, setIndex] = useState(0)
+  const [ready, setReady] = useState(false)
+  useEffect(() => { setReady(true) }, [])
+  useEffect(() => {
+    if (!ready || items.length < 2) return
+    const timer = window.setInterval(() => setIndex((current) => (current + 1) % items.length), 5200)
+    return () => window.clearInterval(timer)
+  }, [items.length, ready])
+  const item = items[index] ?? items[0]
+  if (!item) return null
+  const text = [item.title, item.description, item.coupon ? `Code ${item.coupon}` : ""].filter(Boolean).join(" · ")
+  const content = <>
+    <span>{text}</span>
+    {item.label && item.url ? <strong>{item.label}</strong> : null}
+  </>
+  return <div className="shop-announcement" role="region" aria-label="Announcements">
+    {item.url ? <Link href={item.url}>{content}</Link> : content}
+    {items.length > 1 && <div className="shop-announcement-dots">
+      {items.map((_, i) => <button key={i} aria-label={`Show announcement ${i + 1}`} aria-pressed={i === index} onClick={() => setIndex(i)} />)}
+    </div>}
+  </div>
 }
 
-export function ShopNav({ sections, categories, cart, cartOpen, openCart, closeCart, changeQty, wishlist, loggedIn, profileHref, logout }: Props) {
+export function ShopNav({ sections, nav, cart, cartOpen, openCart, closeCart, changeQty, wishlist, loggedIn, profileHref, logout }: Props) {
   const name = useBrandName()
   const pathname = usePathname()
   const [mobile, setMobile] = useState(false)
   const [panel, setPanel] = useState("")
   const header = useRef<HTMLElement>(null)
-  const { searchOpen, setSearchOpen, searchQuery, setSearchQuery, searchResults, handleSearch } = useSearch()
+  const { searchOpen, setSearchOpen, searchQuery, setSearchQuery, searchResults, grouped, popular, recent, recommendations, handleSearch, rememberSearch } = useSearch()
   const data = sections.header
+  const announcements = announcementMessages(sections.announcement || (data?.description ? { items: [], description: data.description } : undefined))
   const toggle = (key: string) => setPanel(p => p === key ? "" : key)
   const count = cart.reduce((sum, item) => sum + item.quantity, 0)
   const close = useCallback(() => { setMobile(false); setPanel(""); setSearchOpen(false) }, [setSearchOpen])
@@ -54,7 +76,7 @@ export function ShopNav({ sections, categories, cart, cartOpen, openCart, closeC
   useEffect(() => { close() }, [pathname,close])
 
   return <header className="shop-header" ref={header}>
-    {data?.description && <div className="shop-announcement">{data.description}</div>}
+    {announcements.length > 0 && sections.announcement?.hidden !== true && <AnnouncementBar items={announcements} />}
     <div className="shop-navigation">
       <button aria-label="Toggle menu" aria-expanded={mobile} className="shop-menu-toggle" onClick={() => { setMobile(!mobile); setPanel("") }}>
         {mobile ? <X /> : <Menu />}
@@ -63,28 +85,20 @@ export function ShopNav({ sections, categories, cart, cartOpen, openCart, closeC
         <BrandLogo fallbackImage={data?.image} className="shop-logo-image" textClassName="shop-logo-text" />
       </Link>
       <nav className={`shop-links ${mobile ? "is-open" : ""}`} aria-label="Main menu">
-        {data?.items.map((item, index) => {
-          if (item.source === "pages" || item.title?.trim().toLowerCase() === "pages") return null
-          const href = target(item)
-          const links: ShopItem[] = item.source === "catalog"
-            ? categories.map(c => ({ title: c.name, category: c.slug }))
-            : []
-          const title = item.source === "catalog" || /^(catalog|catalogue)$/i.test(item.title || "")
-            ? "Our Products"
-            : item.title
+        {nav.map((item, index) => {
           const id = `nav-${index}`
-          if (!title || (!href && !links.length)) return null
-          return <div key={id} className="shop-menu-entry" onMouseLeave={() => !mobile && setPanel("")}>
-            {links.length > 0 ? <>
+          const children = item.children?.filter(child => child.title && child.url) ?? []
+          if (!item.title || (!item.url && !children.length)) return null
+          return <div key={id} className="shop-menu-entry" onMouseEnter={() => !mobile && children.length && setPanel(id)} onMouseLeave={() => !mobile && setPanel("")}>
+            {children.length > 0 ? <>
               <button type="button" aria-expanded={panel === id} aria-haspopup="true" onClick={() => toggle(id)}>
-                {title}<ChevronDown size={13} />
+                {item.title}<ChevronDown size={13} />
               </button>
-              {panel === id && <div className="shop-popup">
-                {href && <Link href={href} onClick={close}>All products</Link>}
-                {links.map((link,i) => target(link) && link.title &&
-                  <Link key={i} href={target(link)!} onClick={close}>{link.title}</Link>)}
+              {panel === id && <div className={`shop-popup ${children.length > 6 ? "shop-mega" : ""}`}>
+                {item.url && <Link href={item.url} onClick={close}>View all</Link>}
+                {children.map((link,i) => <Link key={i} href={link.url} onClick={close}>{link.title}</Link>)}
               </div>}
-            </> : href && <Link href={href} aria-current={href === pathname ? "page" : undefined} onClick={close}>{title}</Link>}
+            </> : <Link href={item.url} aria-current={item.url === pathname ? "page" : undefined} onClick={close}>{item.title}</Link>}
           </div>
         })}
         <div className="shop-mobile-location"><LocationDropdown /></div>
@@ -119,11 +133,24 @@ export function ShopNav({ sections, categories, cart, cartOpen, openCart, closeC
           <button type="submit" aria-label="Submit search"><Search /></button>
           <button type="button" aria-label="Close search" onClick={close}><X /></button>
         </form>
-        {searchResults.slice(0, 8).map(item => <Link key={item.id} href={`/${"isCombo" in item && item.isCombo ? "combo" : "product"}/${item.slug}`} onClick={close}>
-          <img src={item.image} alt="" />{item.name}<strong>₹{item.finalPrice ?? item.price}</strong>
+        {!searchQuery && recent.length > 0 && <div className="shop-search-group"><p>Recent searches</p>{recent.map(item => <button key={item} type="button" onClick={() => { rememberSearch(item); setSearchQuery(item) }}>{item}</button>)}</div>}
+        {!searchQuery && popular.length > 0 && <div className="shop-search-group"><p>Popular searches</p>{popular.map(item => <button key={item} type="button" onClick={() => setSearchQuery(item)}>{item}</button>)}</div>}
+        {searchResults.slice(0, 6).map(item => <Link key={item.id} href={`/product/${item.slug}`} onClick={close}>
+          <img src={item.image} alt="" />
+          <span>{item.name}{item.brand ? <small>{item.brand}</small> : null}</span>
+          <strong>₹{item.finalPrice ?? item.price}</strong>
         </Link>)}
-        {searchQuery && !searchResults.length && <p>No matching products.</p>}
+        {grouped.categories.length > 0 && <div className="shop-search-group"><p>Categories</p>{grouped.categories.map(item => <Link key={item.href} href={item.href} onClick={close}>{item.label}</Link>)}</div>}
+        {grouped.ingredients.length > 0 && <div className="shop-search-group"><p>Ingredients</p>{grouped.ingredients.map(item => <Link key={item.href} href={item.href} onClick={close}>{item.label}</Link>)}</div>}
+        {grouped.concerns.length > 0 && <div className="shop-search-group"><p>Concerns</p>{grouped.concerns.map(item => <Link key={item.href} href={item.href} onClick={close}>{item.label}</Link>)}</div>}
+        {searchQuery && !searchResults.length && <>
+          <p>No matching products.</p>
+          {recommendations.map(item => <Link key={item.href} href={item.href} onClick={close}>
+            {item.image ? <img src={item.image} alt="" /> : null}{item.label}<strong>{item.meta}</strong>
+          </Link>)}
+        </>}
       </div>
     </div>}
+    <span className="sr-only">{name}</span>
   </header>
 }

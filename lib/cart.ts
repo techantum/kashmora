@@ -25,6 +25,7 @@ export type CartItem = {
   basePrice?: number
   discountPercent?: number
   quantity: number
+  allowReturn?: boolean
 }
 
 const emitCartUpdated = () => {
@@ -51,6 +52,7 @@ export const getCartItems = (): CartItem[] => {
     image: item.image,
     weight: item.weight ?? item.variantLabel ?? "",
     sku: item.sku ?? undefined,
+    allowReturn: item.allowReturn,
   }))
 }
 
@@ -67,7 +69,7 @@ export const setCartItems = (items: CartItem[]) => {
       const variantId = item.variantId ?? null
       return {
         id: `${item.productId}:${variantId ?? "default"}`,
-        productId: item.productId,
+        productId: item.productId as string,
         variantId,
         sku: item.sku ?? null,
         slug: item.slug,
@@ -82,6 +84,7 @@ export const setCartItems = (items: CartItem[]) => {
         tax: item.tax ?? totals.tax,
         stock: item.stock ?? null,
         weight: item.weight,
+        allowReturn: item.allowReturn,
       }
     })
   writeCartStorage(normalized)
@@ -107,6 +110,7 @@ type CartProductInput = {
   sku?: string
   basePrice?: number
   discountPercent?: number
+  allowReturn?: boolean
 }
 
 const getCartKey = (product: CartProductInput) => {
@@ -136,6 +140,7 @@ export const addToCart = (product: CartProductInput, quantity = 1) => {
       sku: product.sku,
       basePrice: product.basePrice,
       discountPercent: product.discountPercent,
+      allowReturn: product.allowReturn,
       quantity,
     })
   } else {
@@ -185,6 +190,7 @@ export const setCartItemQuantity = (product: CartProductInput, quantity: number)
       sku: product.sku,
       basePrice: product.basePrice,
       discountPercent: product.discountPercent,
+      allowReturn: product.allowReturn,
       quantity: nextQuantity,
     })
   } else if (index !== -1 && nextQuantity === 0) {

@@ -9,11 +9,37 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { getCartItems, setCartItemQuantity, type CartItem } from "@/lib/cart"
 import { getFavoriteSlugs, syncFavoritesFromDb, toggleFavoriteSlug } from "@/lib/favorites"
 import { FALLBACK_PRODUCT_IMAGE, normalizeMediaUrl, type StorefrontProduct } from "@/lib/storefront-products"
+import { variantDisplayName } from "@/lib/product-pdp"
+import { displayPackSize } from "@/lib/product-display"
 import { toast } from "@/lib/toast"
 
 export type CatalogProduct = StorefrontProduct & {
   isCombo?: boolean
   bundleProducts?: Array<{ thumbnail?: string | null }>
+  brand?: string | null
+  secondaryImage?: string | null
+  rating?: number
+  reviewCount?: number
+  netQuantity?: string
+  primaryBenefit?: string | null
+  skinTypes?: string[]
+  shadeCount?: number
+  sizeCount?: number
+  requiresSelection?: boolean
+  available?: boolean
+  badges?: Array<{ key: string; label: string }>
+}
+
+export type CardVisibility = {
+  brand?: boolean
+  benefit?: boolean
+  skinType?: boolean
+  netQuantity?: boolean
+  rating?: boolean
+  shadeCount?: boolean
+  sizeCount?: boolean
+  badges?: boolean
+  secondaryImage?: boolean
 }
 type Variant = StorefrontProduct["variants"][number]
 
@@ -35,7 +61,7 @@ export function defaultVariant(product: StorefrontProduct) {
 }
 
 export function variantLabel(variant: Variant) {
-  return [...new Set([variant.name, variant.weight].filter(Boolean))].join(" · ") || variant.sku
+  return variantDisplayName(variant)
 }
 
 // The API applies discounts before returning prices. Keep display, sort and cart in sync.
@@ -149,7 +175,7 @@ export function PurchaseControls({ product, shopping, variant, large }: ProductP
   )?.quantity ?? 0
 
   function update(next: number) {
-    const label = variant ? variantLabel(variant) : product.weight
+    const label = variant ? variantLabel(variant) : displayPackSize(product.weight)
     setCartItemQuantity({
       productId: product.id,
       variantId: variant?.id ?? null,
@@ -163,6 +189,7 @@ export function PurchaseControls({ product, shopping, variant, large }: ProductP
       price,
       comparePrice,
       stock,
+      allowReturn: product.allowReturn !== false && product.pdp?.allowReturn !== false,
     }, next)
   }
 
@@ -204,7 +231,7 @@ export function PurchaseControls({ product, shopping, variant, large }: ProductP
 function VariantDialog({ product, shopping }: ProductProps) {
   return (
     <Dialog>
-      <DialogTrigger className={`${outline} w-full`}>Select options</DialogTrigger>
+      <DialogTrigger className={`${outline} min-h-11 w-full`}>Select options</DialogTrigger>
       <DialogContent className="z-[150] max-h-[85dvh] overflow-y-auto rounded-none border-0 bg-white">
         <DialogTitle className="pr-6 font-heading leading-snug">{product.name}</DialogTitle>
         <DialogDescription>Choose an option to add to your cart.</DialogDescription>
@@ -225,16 +252,42 @@ function VariantDialog({ product, shopping }: ProductProps) {
   )
 }
 
-function ProductCard({ product, shopping }: ProductProps) {
+function ProductCard({ product, shopping, card }: ProductProps & { card?: CardVisibility }) {
   const offer = offerFor(product)
   const href = `/${product.isCombo ? "combo" : "product"}/${encodeURIComponent(product.slug)}`
-  const badge = !offer.available ? "Sold out" : offer.comparePrice > offer.price ? "Sale" : product.isBestSeller ? "Best seller" : null
+  const visibility = {
+    brand: true,
+    benefit: true,
+    skinType: true,
+    netQuantity: true,
+    rating: true,
+    shadeCount: true,
+    sizeCount: true,
+    badges: true,
+    secondaryImage: true,
+    ...card,
+  }
+  const discount = offer.comparePrice > offer.price
+    ? Math.round(((offer.comparePrice - offer.price) / offer.comparePrice) * 100)
+    : 0
+  const badges = visibility.badges
+    ? (product.badges?.length
+      ? product.badges
+      : [
+          !offer.available ? { key: "sold-out", label: "Sold out" } : null,
+          discount > 0 ? { key: "sale", label: "Sale" } : null,
+          product.isBestSeller ? { key: "best-seller", label: "Best seller" } : null,
+          product.isNewArrival ? { key: "new", label: "New" } : null,
+        ].filter((item): item is { key: string; label: string } => Boolean(item)))
+    : []
   const thumbnails = product.isCombo && (!product.image || product.image === FALLBACK_PRODUCT_IMAGE)
     ? product.bundleProducts?.map((item) => normalizeMediaUrl(item.thumbnail)).filter((url): url is string => !!url).slice(0, 3)
     : null
+  const netQuantity = displayPackSize(product.netQuantity || product.weight)
+  const needsSelection = product.requiresSelection || (product.productKind === "variant" && product.variants.length > 1)
   return (
     <article className="relative flex min-w-0 flex-col text-center">
-      <Link href={href} className="group mb-4 block grow">
+      <Link href={href} className="group mb-3 block grow">
         <div className="relative flex aspect-[6/7] overflow-hidden bg-[#f7f7f7]">
           {(thumbnails?.length ? thumbnails : [product.image]).map((src, index) => (
             <div key={index} className="relative flex-1">
@@ -245,17 +298,41 @@ function ProductCard({ product, shopping }: ProductProps) {
                 sizes="(min-width: 1280px) 294px, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
                 className="object-contain mix-blend-multiply transition-transform duration-500 motion-safe:group-hover:scale-105"
               />
+              {visibility.secondaryImage && product.secondaryImage && !thumbnails?.length ? (
+                <Image
+                  src={product.secondaryImage}
+                  alt=""
+                  fill
+                  sizes="(min-width: 1280px) 294px, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
+                  className="object-contain mix-blend-multiply opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+                />
+              ) : null}
             </div>
           ))}
-          {badge && <span className="absolute left-0 top-0 bg-secondary px-2 py-1 text-[10px] font-semibold text-white">{badge}</span>}
+          {badges[0] && <span className="absolute left-0 top-0 bg-secondary px-2 py-1 text-[10px] font-semibold text-white">{badges[0].label}</span>}
+          {!offer.available && <span className="absolute inset-x-0 bottom-0 bg-white/90 py-1 text-[10px] font-semibold uppercase tracking-wide">Out of stock</span>}
         </div>
-        <h3 className="mb-1.5 mt-4 break-words font-heading text-[13px] font-semibold leading-snug transition-colors group-hover:text-primary sm:text-sm">{product.name}</h3>
+        {visibility.brand && product.brand ? <p className="mt-3 text-[11px] uppercase tracking-wide text-neutral-500">{product.brand}</p> : null}
+        <h3 className="mb-1 mt-2 break-words font-heading text-[13px] font-semibold leading-snug transition-colors group-hover:text-primary sm:text-sm">{product.name}</h3>
+        {visibility.benefit && product.primaryBenefit ? <p className="mb-1 line-clamp-2 text-xs text-neutral-600">{product.primaryBenefit}</p> : null}
+        {visibility.skinType && product.skinTypes?.[0] ? <p className="text-[11px] text-neutral-500">{product.skinTypes[0]}</p> : null}
+        {visibility.netQuantity && netQuantity ? <p className="text-[11px] text-neutral-500">{netQuantity}</p> : null}
+        {visibility.rating && (product.reviewCount ?? 0) > 0 ? (
+          <p className="mt-1 text-[11px] text-neutral-600">{product.rating?.toFixed(1)} · {product.reviewCount} reviews</p>
+        ) : null}
         <ProductPrice offer={offer} />
+        {discount > 0 ? <p className="text-[11px] font-semibold text-primary">{discount}% off</p> : null}
+        <p className="mt-1 text-[11px] text-neutral-500">
+          {[
+            visibility.shadeCount && (product.shadeCount ?? 0) > 1 ? `${product.shadeCount} shades` : "",
+            visibility.sizeCount && (product.sizeCount ?? 0) > 1 ? `${product.sizeCount} sizes` : "",
+          ].filter(Boolean).join(" · ")}
+        </p>
       </Link>
       <FavoriteButton product={product} shopping={shopping} />
       {product.isCombo ? (
-        <Link href={href} className={outline}>View combo</Link>
-      ) : product.productKind === "variant" && product.variants.length ? (
+        <Link href={href} className={`${outline} min-h-11`}>View combo</Link>
+      ) : needsSelection ? (
         <VariantDialog product={product} shopping={shopping} />
       ) : (
         <PurchaseControls product={product} shopping={shopping} />
@@ -264,10 +341,10 @@ function ProductCard({ product, shopping }: ProductProps) {
   )
 }
 
-export function ProductGrid({ products, shopping }: { products: CatalogProduct[]; shopping: Shopping }) {
+export function ProductGrid({ products, shopping, card }: { products: CatalogProduct[]; shopping: Shopping; card?: CardVisibility }) {
   return (
     <div className="grid grid-cols-2 gap-x-3 gap-y-9 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-12">
-      {products.map((product) => <ProductCard key={`${product.isCombo ? "combo" : "product"}-${product.id}`} product={product} shopping={shopping} />)}
+      {products.map((product) => <ProductCard key={`${product.isCombo ? "combo" : "product"}-${product.id}`} product={product} shopping={shopping} card={card} />)}
     </div>
   )
 }

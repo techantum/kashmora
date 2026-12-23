@@ -23,7 +23,9 @@ export type CustomerOrderDetail = {
     quantity: number
     unitPrice?: string | number
     lineTotal?: string | number
-    product?: { name?: string | null } | null
+    product?: { name?: string | null; allowReturn?: boolean | null } | null
+    variant?: { name?: string | null; sku?: string | null; weight?: string | null } | null
+    variantId?: string | null
   }>
   statusHistory: Array<{ toStatus: string; changedAt: string }>
   transactions: Array<{ id: string; status: string; gateway: string; createdAt: string }>

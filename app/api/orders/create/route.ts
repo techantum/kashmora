@@ -4,6 +4,7 @@ import { optionalAuth } from "@/src/server/middleware/optionalAuth"
 import { fail, ok } from "@/src/server/core/http/response"
 import { createOrderSchema } from "@/src/server/modules/orders/orders.validator"
 import { createOrderFromCheckout } from "@/src/server/modules/orders/orders.service"
+import { assertRecaptcha } from "@/src/server/modules/security/recaptcha"
 
 export async function GET() {
   return ok({ message: "Order creation endpoint is active" })
@@ -17,6 +18,7 @@ export async function POST(request: NextRequest) {
   try {
     const user = optionalAuth(request)
     const body = await request.json()
+    await assertRecaptcha(body, "CHECKOUT")
     console.log("Request body:", body)
     const parsed = createOrderSchema.safeParse(body)
     if (!parsed.success) return fail("Validation failed", 422, parsed.error.flatten())

@@ -4,7 +4,7 @@ const variantSchema = z.object({
   id: z.string().optional(),
   name: z.string().min(1),
   weight: z.string().optional().nullable(),
-  price: z.number().positive(),
+  price: z.number().min(0),
   mrp: z.number().positive().optional().nullable(),
   discountPercent: z.number().min(0).max(100).optional().nullable(),
   stock: z.number().int().min(0).optional(),

@@ -12,6 +12,7 @@ import {
   Settings,
   Award,
   Hash,
+  Search,
   Star,
   RotateCcw,
   ShoppingBag,
@@ -25,6 +26,7 @@ import {
   Truck,
   Gift,
   Upload,
+  Warehouse,
 } from "lucide-react"
 import { DashboardChrome, type DashboardNavItem } from "./DashboardChrome"
 import { useEffect, useMemo, useState } from "react"
@@ -33,6 +35,7 @@ import { PageTransition } from "@/components/animations/PageTransition"
 const adminNav: DashboardNavItem[] = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/orders", label: "Orders", icon: ShoppingCart },
+  { href: "/admin/inventory", label: "Inventory", icon: Warehouse },
   {
     label: "Products",
     icon: Package,
@@ -43,9 +46,11 @@ const adminNav: DashboardNavItem[] = [
       { href: "/admin/products/combos", label: "Combos", icon: Gift },
     ],
   },
-  { href: "/admin/cms", label: "CMS", icon: FileText },
+  { href: "/admin/cms", label: "Homepage & CMS", icon: FileText },
+  { href: "/admin/discovery", label: "Discovery", icon: Search },
   { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/reviews", label: "Reviews", icon: Star },
+  { href: "/admin/before-after", label: "Before and after", icon: Award },
   { href: "/admin/returns", label: "Returns", icon: RotateCcw },
   {
     label: "Offers",
@@ -70,6 +75,8 @@ const adminNav: DashboardNavItem[] = [
     subItems: [
       { href: "/admin/settings", label: "General", icon: Settings },
       { href: "/admin/categories", label: "Categories", icon: FolderTree },
+      { href: "/admin/attributes", label: "Attributes", icon: Hash },
+      { href: "/admin/ingredients", label: "Ingredients", icon: Database },
       { href: "/admin/tags", label: "Tags", icon: Hash },
     ],
   },
@@ -84,7 +91,7 @@ export function AdminPanelLayout({ children }: { children: React.ReactNode }) {
   const navItems = useMemo(
     () =>
       adminNav.filter((item) =>
-        item.href === "/admin/master" ? role === "super_admin" : true,
+        item.href === "/admin/master" ? role === "super_admin" || role === "admin" : true,
       ),
     [role],
   )

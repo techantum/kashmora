@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { authedFetch, authedPost } from "@/lib/dashboard-fetch";
+import { AdminSecondaryLayout } from "@/components/dashboard/AdminSecondaryLayout";
 import { ConsoleTable, ConsoleTd } from "@/components/dashboard/ConsoleTable";
 import {
   Select,
@@ -183,23 +184,12 @@ export default function AdminAbandonedCartsPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 rounded-2xl border border-border bg-white p-2">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setActiveTab(t.id)}
-            className={
-              activeTab === t.id
-                ? "rounded-full bg-primary-strong px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white"
-                : "rounded-full border border-border bg-white px-4 py-2 text-xs font-semibold uppercase tracking-wide text-foreground hover:bg-blush"
-            }
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
+      <AdminSecondaryLayout
+        menuLabel="Abandoned carts"
+        activeId={activeTab}
+        onChange={(id) => setActiveTab(id as typeof activeTab)}
+        items={tabs}
+      >
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
       {resumeLink ? (
         <div className="rounded-xl border border-border bg-white p-3 text-sm">
@@ -422,6 +412,7 @@ export default function AdminAbandonedCartsPage() {
           </div>
         </div>
       ) : null}
+      </AdminSecondaryLayout>
     </section>
   );
 }

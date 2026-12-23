@@ -7,11 +7,11 @@ import type { ShopItem, ShopSection } from "@/lib/shop-content"
 import DynamicList from "./DynamicList"
 import ImageUploader from "./ImageUploader"
 
-type Field = keyof ShopItem
+type Field = "title" | "eyebrow" | "description" | "subtitle" | "label" | "image" | "url" | "slug" | "category" | "source" | "date" | "author" | "body" | "tone" | "icon"
 type EditorProps = { value: Partial<ShopSection>; onChange: (section: Partial<ShopSection>) => void }
 type Definition = { type: string; name: string; fields: Field[]; entries?: Field[] }
 const labels: Record<Field,string> = {
-  title:"Title", eyebrow:"Short text", description:"Description", label:"Button label", image:"Image",
+  title:"Title", eyebrow:"Short text", description:"Description", subtitle:"Subtitle", label:"Button label", image:"Image",
   url:"Link (site path or https://…)", slug:"Article slug", category:"Category (overrides link)",
   source:"Source", date:"Publication date", author:"Author", body:"Article text", tone:"Button colour", icon:"Icon",
 }
@@ -40,7 +40,7 @@ function ShopSectionEditor({ definition, value, onChange }: EditorProps & {defin
     return <div className="grid gap-4 sm:grid-cols-2">
       {keys.map(key => {
         const change = (v: string) => update({...data,[key]:v})
-        const text = data[key] ?? ""
+        const text = typeof data[key] === "string" ? data[key] : ""
         const options: Record<string,string> | undefined = key === "source" ? type === "header" ? menus : productSources
           : key === "category" ? categories : key === "icon" ? icons : key === "tone" ? type === "shortcuts" ? shortcutTones : tones : undefined
         if (key === "image") return <div key={key} className="space-y-2">
@@ -55,7 +55,6 @@ function ShopSectionEditor({ definition, value, onChange }: EditorProps & {defin
             : type === "shortcuts" && key === "title" ? "Card label"
             : type === "shortcuts" && key === "label" ? "Badge"
             : type === "shortcuts" && key === "tone" ? "Card colour"
-            : type === "shortcuts" && key === "image" ? "Icon"
             : labels[key]}</span>
           {options ? <select className="block w-full rounded-md border bg-background px-3 py-2" value={text} onChange={e => change(e.target.value)}>
             <option value="">Select…</option>
@@ -114,5 +113,5 @@ export const headerSections = editors([
   {type:"pages",name:"Pages menu links",fields:[],entries:["title","url"]},
 ])
 export const aboutSections = editors([
-  {type:"about",name:"About this store",fields:["title","image","description","label","url"]},
+  {type:"about",name:"About this store",fields:["title","subtitle","image","description","label","url"]},
 ])

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import { useBrandName } from "@/components/providers/brand-provider"
 import { renderBrandText } from "@/lib/brand"
 import { shopUrl } from "@/lib/shop-content"
+import { withRecaptcha } from "@/lib/recaptcha"
 import { useForm } from "react-hook-form"
 import { toast } from "@/lib/toast"
 
@@ -47,7 +48,7 @@ export default function ContactUsPage() {
             const res = await fetch("/api/v1/contact", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(data),
+                body: JSON.stringify(await withRecaptcha("CONTACT", data as unknown as Record<string, unknown>)),
             })
             const payload = await res.json()
 

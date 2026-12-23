@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { otpAuthService } from "@/src/server/modules/auth/otp-auth.service"
 import { z } from "zod"
+import { assertRecaptcha } from "@/src/server/modules/security/recaptcha"
 
 const verifyOtpSchema = z.object({
   mobile: z.string().min(8), // More lenient, normalization happens in service
@@ -15,6 +16,7 @@ const verifyOtpSchema = z.object({
 export async function POST(req: Request) {
   try {
     const body = await req.json()
+    await assertRecaptcha(body, "OTP_VERIFY")
     const { mobile, code, purpose, name, email, newPassword } = verifyOtpSchema.parse(body)
 
     let result

@@ -1,4 +1,4 @@
-import { ProductConsolePage } from "@/components/dashboard/ProductConsolePage"
+import { ProductManagementForm } from "@/components/dashboard/product-form/ProductManagementForm"
 
 export default async function AdminEditProductPage({
   params,
@@ -6,5 +6,5 @@ export default async function AdminEditProductPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  return <ProductConsolePage adminView mode="edit" productId={id} />
+  return <ProductManagementForm mode="edit" productId={id} />
 }

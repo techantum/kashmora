@@ -1,6 +1,7 @@
 import { fail, ok } from "@/src/server/core/http/response"
 import { resetPasswordWithToken } from "@/src/server/modules/auth/auth.service"
 import { z } from "zod"
+import { assertRecaptcha } from "@/src/server/modules/security/recaptcha"
 
 const schema = z.object({ 
   token: z.string(),
@@ -10,6 +11,7 @@ const schema = z.object({
 export async function POST(request: Request) {
   try {
     const body = await request.json()
+    await assertRecaptcha(body, "RESET_PASSWORD")
     const parsed = schema.safeParse(body)
     if (!parsed.success) return fail("Validation failed", 422, parsed.error.flatten())
     

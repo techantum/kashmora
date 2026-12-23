@@ -21,6 +21,7 @@ type OrderForInvoice = {
     unitPrice?: string | number
     lineTotal?: string | number
     product?: { name?: string | null } | null
+    variant?: { name?: string | null; weight?: string | null } | null
   }>
 }
 
@@ -88,7 +89,7 @@ export const generateInvoicePDF = async (order: OrderForInvoice, brandName: stri
     const tableStartY = Math.max(95, 77 + addressHeight + 10)
 
     const tableData = order.items.map((item) => [
-      item.product?.name ?? "Product",
+      [item.product?.name ?? "Product", item.variant?.name || item.variant?.weight].filter(Boolean).join(" · "),
       item.quantity.toString(),
       `${order.currency} ${Number(item.unitPrice ?? 0).toFixed(2)}`,
       `${order.currency} ${Number(item.lineTotal ?? Number(item.unitPrice ?? 0) * Number(item.quantity ?? 0)).toFixed(2)}`

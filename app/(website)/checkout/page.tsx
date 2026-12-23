@@ -23,6 +23,9 @@ import {
 } from "@/lib/ecommerce-order";
 import { toast } from "@/lib/toast";
 import { calculateShipping } from "@/src/lib/shipping/slab-shipping";
+import { ReturnEligibilityNote } from "@/components/shop/ReturnEligibilityNote";
+import { displayPackSize } from "@/lib/product-display";
+import { withRecaptcha } from "@/lib/recaptcha";
 
 type Addr = {
   id: string;
@@ -568,14 +571,9 @@ export default function CheckoutPage() {
         return;
       }
       const token = window.localStorage.getItem("storefront_access_token");
-      const response = await fetch("/api/v1/offers/calculate", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          couponCode: (incomingCoupon ?? couponCode).trim() || null,
+      const coupon = (incomingCoupon ?? couponCode).trim() || null;
+      const payloadBody = {
+          couponCode: coupon,
           cartSubtotal: subTotal,
           shippingAmount: shipping,
           items: validatedItems.map((item) => ({
@@ -584,7 +582,14 @@ export default function CheckoutPage() {
             quantity: item.quantity,
             unitPrice: item.price,
           })),
-        }),
+        };
+      const response = await fetch("/api/v1/offers/calculate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(coupon ? await withRecaptcha("COUPON", payloadBody) : payloadBody),
       });
       const payload = (await response.json()) as {
         success?: boolean;
@@ -639,7 +644,7 @@ export default function CheckoutPage() {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({
+        body: JSON.stringify(await withRecaptcha("COUPON", {
           code: couponCode.trim(),
           subtotal: subTotal,
           items: items.map((item) => ({
@@ -647,7 +652,7 @@ export default function CheckoutPage() {
             categoryId: null,
             quantity: item.quantity,
           })),
-        }),
+        })),
       });
       const payload = (await response.json()) as { success?: boolean; message?: string; data?: { discount: number; couponId?: string } };
       if (!response.ok || !payload.success || !payload.data) {
@@ -780,7 +785,7 @@ export default function CheckoutPage() {
           sku: item.sku ?? null,
           slug: item.slug,
           name: item.productName || item.name,
-          variantLabel: item.weight || "",
+          variantLabel: item.variantLabel || item.weight || "",
           image: item.image,
           price: item.price,
           comparePrice: item.basePrice ?? item.price,
@@ -833,7 +838,7 @@ export default function CheckoutPage() {
           const update = window.confirm("You have modified a saved address. Would you like to update your profile with these changes?");
           if (update) {
             try {
-              await authedPatch(`/api/v1/me/addresses/${selectedAddressId}`, {
+              await authedPatch(`/api/v1/me/addresses/${selectedAddressId}`, await withRecaptcha("ADDRESS", {
                 firstName: billing.firstName,
                 lastName: billing.lastName,
                 email: billing.email,
@@ -842,7 +847,7 @@ export default function CheckoutPage() {
                 state,
                 postalCode: billing.postalCode,
                 phone: billing.phone || null,
-              });
+              }));
             } catch { }
           }
         }
@@ -864,7 +869,7 @@ export default function CheckoutPage() {
           const save = window.confirm("Would you like to save this address for future use?");
           if (save) {
             try {
-              await authedPost("/api/v1/me/addresses", {
+              await authedPost("/api/v1/me/addresses", await withRecaptcha("ADDRESS", {
                 label: billing.firstName ? `${billing.firstName}'s Home` : "New Address",
                 firstName: billing.firstName,
                 lastName: billing.lastName,
@@ -875,7 +880,7 @@ export default function CheckoutPage() {
                 postalCode: billing.postalCode,
                 country: "India",
                 phone: billing.phone || null,
-              });
+              }));
             } catch { }
           }
         }
@@ -1148,8 +1153,9 @@ export default function CheckoutPage() {
                         {item.stock < item.quantity && <span className="block text-[10px] text-red-700">! Out of stock</span>}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        Qty: {item.quantity} | Net wt. {item.weight}
+                        Qty: {item.quantity}{item.variantLabel ? ` | ${item.variantLabel}` : displayPackSize(item.weight) ? ` | Pack size ${displayPackSize(item.weight)}` : ""}
                       </p>
+                      <ReturnEligibilityNote productId={item.productId} allowReturn={item.allowReturn} className="text-xs text-muted-foreground" />
                     </div>
 
                     <span className="text-primary-strong font-medium font-melon tracking-wide">

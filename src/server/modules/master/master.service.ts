@@ -173,12 +173,57 @@ export const getAllMasterData = async (activeOnly = true) => {
   return normalizedGroups
 }
 
+const normalizeMasterKey = (value: string) => value.trim().toUpperCase()
+
+const assertUniqueMasterGroup = async (key: string, name: string, excludeId?: string) => {
+  const rows = await pgQuery<Array<{ id: string }>>(
+    `
+      SELECT id FROM master_groups
+      WHERE (key = $1 OR lower(name) = lower($2))
+        AND ($3::text IS NULL OR id <> $3)
+      LIMIT 1
+    `,
+    [normalizeMasterKey(key), name.trim(), excludeId ?? null],
+  )
+  if (rows[0]) throw new Error("A master group with this key or name already exists")
+}
+
+const assertUniqueMasterValue = async (groupKey: string, label: string, value: string, excludeId?: string) => {
+  const rows = await pgQuery<Array<{ id: string }>>(
+    `
+      SELECT mv.id
+      FROM master_values mv
+      INNER JOIN master_groups mg ON mg.id = mv.group_id
+      WHERE mg.key = $1
+        AND (lower(mv.label) = lower($2) OR lower(mv.value) = lower($3))
+        AND ($4::text IS NULL OR mv.id <> $4)
+      LIMIT 1
+    `,
+    [normalizeMasterKey(groupKey), label.trim(), value.trim(), excludeId ?? null],
+  )
+  if (rows[0]) throw new Error("A master value with this label or value already exists in the group")
+}
+
+const masterValueUsageCount = async (id: string) => {
+  const rows = await pgQuery<Array<{ n: string }>>(
+    `
+      SELECT (
+        (SELECT count(*) FROM product_master_assignment WHERE "masterValueId" = $1) +
+        (SELECT count(*) FROM ingredient_master_link WHERE "masterValueId" = $1)
+      ) AS n
+    `,
+    [id],
+  )
+  return Number(rows[0]?.n ?? 0)
+}
+
 export const createMasterGroup = async (input: {
   key: string
   name: string
   description?: string | null
   isActive?: boolean
 }) => {
+  await assertUniqueMasterGroup(input.key, input.name)
   const id = randomUUID()
   const rows = await pgQuery<Array<{ id: string; key: string; name: string; description: string | null; is_active: boolean }>>(
     `
@@ -236,6 +281,24 @@ export const updateMasterGroup = async (
 }
 
 export const deleteMasterGroup = async (id: string) => {
+  const values = await pgQuery<Array<{ id: string }>>(`SELECT id FROM master_values WHERE group_id = $1`, [id])
+  for (const value of values) {
+    if ((await masterValueUsageCount(value.id)) > 0) {
+      throw new Error("This master group is in use. Deactivate it instead of deleting.")
+    }
+  }
+  const attributes = await pgQuery<Array<{ n: string }>>(
+    `
+      SELECT count(*) AS n
+      FROM "AttributeDef" a
+      INNER JOIN master_groups mg ON mg.key = a."masterGroupKey"
+      WHERE mg.id = $1
+    `,
+    [id],
+  )
+  if (Number(attributes[0]?.n ?? 0) > 0) {
+    throw new Error("This master group is referenced by attributes. Deactivate it instead of deleting.")
+  }
   await pgQuery(`DELETE FROM master_groups WHERE id = $1`, [id])
   return { id }
 }
@@ -248,6 +311,7 @@ export const createMasterValue = async (input: {
   metadata?: Record<string, unknown>
   isActive?: boolean
 }) => {
+  await assertUniqueMasterValue(input.groupKey, input.label, input.value)
   const id = randomUUID()
   const rows = await pgQuery<
     Array<{
@@ -304,6 +368,22 @@ export const updateMasterValue = async (
 ) => {
   const sets: string[] = []
   const params: any[] = []
+  const current = await pgQuery<Array<{ group_key: string; label: string; value: string }>>(
+    `
+      SELECT mg.key as group_key, mv.label, mv.value
+      FROM master_values mv
+      INNER JOIN master_groups mg ON mg.id = mv.group_id
+      WHERE mv.id = $1
+    `,
+    [id],
+  )
+  if (!current[0]) throw new Error("Master value not found")
+  await assertUniqueMasterValue(
+    current[0].group_key,
+    input.label ?? current[0].label,
+    input.value ?? current[0].value,
+    id,
+  )
   if (input.label !== undefined) {
     params.push(input.label.trim())
     sets.push(`label = $${params.length}`)
@@ -364,6 +444,9 @@ export const updateMasterValue = async (
 }
 
 export const deleteMasterValue = async (id: string) => {
+  if ((await masterValueUsageCount(id)) > 0) {
+    throw new Error("This master value is in use. Deactivate it or reassign the related products first.")
+  }
   await pgQuery(`DELETE FROM master_values WHERE id = $1`, [id])
   return { id }
 }

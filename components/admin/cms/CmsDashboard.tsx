@@ -1,7 +1,8 @@
 "use client"
 
 import { useState, useEffect, useCallback } from 'react';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
+import { AdminSecondaryLayout } from '@/components/dashboard/AdminSecondaryLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -10,10 +11,12 @@ import { Textarea } from '@/components/ui/textarea';
 import { Loader2, Save, AlertCircle } from 'lucide-react';
 import { authedFetch, authedPost } from '@/lib/dashboard-fetch';
 import { uploadAdminImage } from '@/lib/admin-upload';
-import { homeSections, headerSections, aboutSections } from './ShopSectionEditor';
+import { headerSections, aboutSections } from './ShopSectionEditor';
+import HomepageManager from './HomepageManager';
 import PrivacyPolicySectionEditor from './PrivacyPolicySectionEditor';
 import TermsAndConditionsSectionEditor from './TermsAndConditionsSectionEditor';
 import ReturnAndRefundSectionEditor from './ReturnAndRefundSectionEditor';
+import ReturnPolicyFieldsEditor from './ReturnPolicyFieldsEditor';
 import ShippingInfoSectionEditor from './ShippingInfoSectionEditor';
 import ContactUsSectionEditor from './ContactUsSectionEditor';
 import FaqSectionEditor from './FaqSectionEditor';
@@ -186,7 +189,7 @@ export default function CmsDashboard() {
   };
 
   useEffect(() => {
-    if (tab === 'favicons') {
+    if (tab === 'favicons' || tab === 'home') {
       setLoading(false);
       return;
     }
@@ -228,7 +231,7 @@ export default function CmsDashboard() {
     if (!page) return;
     const existingIdx = page.sections.findIndex(s => s.sectionType === type);
     const newSections = [...page.sections];
-    const allSections = tab === 'home' ? homeSections : tab === 'about' ? aboutSections : tab === 'privacy' ? privacySections : tab === 'terms' ? termsSections : tab === 'returns' ? returnSections : tab === 'shipping' ? shippingSections : tab === 'contact' ? contactSections : tab === 'faq' ? faqSections : tab === 'promos' ? promoSections : tab === 'header' ? headerSections : tab === 'footer' ? footerSections : [];
+    const allSections = tab === 'about' ? aboutSections : tab === 'privacy' ? privacySections : tab === 'terms' ? termsSections : tab === 'returns' ? returnSections : tab === 'shipping' ? shippingSections : tab === 'contact' ? contactSections : tab === 'faq' ? faqSections : tab === 'promos' ? promoSections : tab === 'header' ? headerSections : tab === 'footer' ? footerSections : [];
     const position = allSections.find(s => s.type === type)?.position ?? newSections.length;
     
     if (existingIdx >= 0) {
@@ -258,7 +261,7 @@ export default function CmsDashboard() {
           </p>
         </div>
         <div className="flex gap-2">
-          {tab === 'favicons' ? (
+          {tab === 'home' ? null : tab === 'favicons' ? (
             <Button onClick={() => void saveFavicons()} disabled={faviconSaving || faviconLoading} variant="default" className="gap-2">
               {faviconSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               {faviconSaving ? 'Saving...' : 'Save favicons'}
@@ -288,33 +291,27 @@ export default function CmsDashboard() {
         </Card>
       )}
 
+      <AdminSecondaryLayout
+        menuLabel="CMS pages"
+        activeId={tab}
+        onChange={(id) => setTab(id as typeof tab)}
+        items={[
+          { id: 'home', label: 'Home' },
+          { id: 'about', label: 'About' },
+          { id: 'privacy', label: 'Privacy Policy' },
+          { id: 'terms', label: 'Terms & Conditions' },
+          { id: 'returns', label: 'Return & Refund' },
+          { id: 'shipping', label: 'Shipping Info' },
+          { id: 'contact', label: 'Contact Us' },
+          { id: 'faq', label: 'FAQ' },
+          { id: 'header', label: 'Header' },
+          { id: 'footer', label: 'Footer' },
+          { id: 'favicons', label: 'Favicons' },
+        ]}
+      >
       <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="space-y-4">
-        <TabsList className="flex overflow-x-auto justify-start w-full h-auto gap-1">
-          <TabsTrigger className='cursor-pointer data-[state=active]:bg-primary data-[state=active]:text-white' value="home">Home</TabsTrigger>
-          <TabsTrigger className='cursor-pointer data-[state=active]:bg-primary data-[state=active]:text-white' value="about">About</TabsTrigger>
-          <TabsTrigger className='cursor-pointer data-[state=active]:bg-primary data-[state=active]:text-white' value="privacy">Privacy Policy</TabsTrigger>
-          <TabsTrigger className='cursor-pointer data-[state=active]:bg-primary data-[state=active]:text-white' value="terms">Terms & Conditions</TabsTrigger>
-          <TabsTrigger className='cursor-pointer data-[state=active]:bg-primary data-[state=active]:text-white' value="returns">Return & Refund</TabsTrigger>
-          <TabsTrigger className='cursor-pointer data-[state=active]:bg-primary data-[state=active]:text-white' value="shipping">Shipping Info</TabsTrigger>
-          <TabsTrigger className='cursor-pointer data-[state=active]:bg-primary data-[state=active]:text-white' value="contact">Contact Us</TabsTrigger>
-          <TabsTrigger className='cursor-pointer data-[state=active]:bg-primary data-[state=active]:text-white' value="faq">FAQ</TabsTrigger>
-          {/* <TabsTrigger className='cursor-pointer data-[state=active]:bg-primary data-[state=active]:text-white' value="promos">Promos</TabsTrigger> */}
-          <TabsTrigger className='cursor-pointer data-[state=active]:bg-primary data-[state=active]:text-white' value="header">Header</TabsTrigger>
-          <TabsTrigger className='cursor-pointer data-[state=active]:bg-primary data-[state=active]:text-white' value="footer">Footer</TabsTrigger>
-          <TabsTrigger className='cursor-pointer data-[state=active]:bg-primary data-[state=active]:text-white' value="favicons">Favicons</TabsTrigger>
-        </TabsList>
-        
         <TabsContent value="home" className="space-y-6 mt-0">
-          <div className="space-y-6">
-            {homeSections.map(({ type, component: Component }) => (
-              <div key={type}>
-                <Component 
-                  value={page?.sections.find(s => s.sectionType === type)?.contentJson || {}}
-                  onChange={(content) => updateSection(type, content)}
-                />
-              </div>
-            ))}
-          </div>
+          <HomepageManager />
         </TabsContent>
 
         <TabsContent value="contact" className="space-y-6 mt-0">
@@ -392,6 +389,7 @@ export default function CmsDashboard() {
                 />
               </div>
             ))}
+            <ReturnPolicyFieldsEditor />
           </div>
         </TabsContent>
 
@@ -501,8 +499,7 @@ export default function CmsDashboard() {
           </Card>
         </TabsContent>
       </Tabs>
-
-      {tab !== 'favicons' && (
+      {tab !== 'favicons' && tab !== 'home' && (
         <Card className="border-border">
           <CardContent className="p-6">
             <h3 className="font-semibold text-foreground mb-1">Page SEO</h3>
@@ -532,6 +529,7 @@ export default function CmsDashboard() {
           </CardContent>
         </Card>
       )}
+      </AdminSecondaryLayout>
 
     </div>
   );

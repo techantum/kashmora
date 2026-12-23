@@ -1,5 +1,6 @@
 import type React from "react"
 import type { Metadata } from "next"
+import Script from "next/script"
 import { Montserrat, Open_Sans, Great_Vibes } from "next/font/google"
 import "./globals.css"
 import { AppProvider } from "@/components/providers/app-provider"
@@ -45,6 +46,12 @@ export default async function RootLayout({
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link rel="stylesheet" href={brandThemeFontHref(theme)} />
         <style id="brand-theme" dangerouslySetInnerHTML={{ __html: brandThemeCss(theme) }} />
+        {process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY ? (
+          <Script
+            src={`https://www.google.com/recaptcha/enterprise.js?render=${encodeURIComponent(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY)}`}
+            strategy="afterInteractive"
+          />
+        ) : null}
       </head>
       <body className="font-sans antialiased flex flex-col">
         <BrandProvider name={brandName}>

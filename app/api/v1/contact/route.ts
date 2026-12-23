@@ -2,10 +2,16 @@ import { NextRequest, NextResponse } from "next/server"
 import { pgQuery } from "@/src/server/db/pg"
 import { requireAuth } from "@/src/server/middleware/auth"
 import { requirePermission } from "@/src/server/middleware/rbac"
+import { assertRecaptcha } from "@/src/server/modules/security/recaptcha"
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
+    try {
+      await assertRecaptcha(body, "CONTACT");
+    } catch (error) {
+      return NextResponse.json({ success: false, message: error instanceof Error ? error.message : "Security check failed" }, { status: 400 });
+    }
     const { name, email, phone, message } = body;
 
     if (!name || !email || !message) {

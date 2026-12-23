@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { otpAuthService } from "@/src/server/modules/auth/otp-auth.service"
 import { z } from "zod"
+import { assertRecaptcha } from "@/src/server/modules/security/recaptcha"
 
 const sendOtpSchema = z.object({
   mobile: z.string().min(8), // Allow various formats, let service normalize
@@ -11,6 +12,7 @@ const sendOtpSchema = z.object({
 export async function POST(req: Request) {
   try {
     const body = await req.json()
+    await assertRecaptcha(body, "OTP_SEND")
     const { mobile, purpose, email } = sendOtpSchema.parse(body)
 
     if (purpose === "LOGIN") {

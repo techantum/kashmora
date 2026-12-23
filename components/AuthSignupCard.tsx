@@ -8,6 +8,7 @@ import { OtpVerification } from "./otp/OtpVerification";
 import { toast } from "sonner";
 import { persistSession } from "@/lib/auth-session";
 import { AuthShell, authButton, authField, authTab } from "./auth/AuthShell";
+import { withRecaptcha } from "@/lib/recaptcha";
 
 export default function AuthSignupCard() {
   const router = useRouter();
@@ -50,12 +51,12 @@ export default function AuthSignupCard() {
       const response = await fetch("/api/v1/auth/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: JSON.stringify(await withRecaptcha("SIGNUP", {
           name: formData.name,
           email: formData.email,
           password: formData.password,
           role: "customer",
-        }),
+        })),
       });
       const data = await response.json();
 
@@ -80,7 +81,8 @@ export default function AuthSignupCard() {
     try {
       const res = await fetch("/api/auth/otp/send", {
         method: "POST",
-        body: JSON.stringify({ mobile: formData.phone, email: formData.email, purpose: "REGISTER" }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(await withRecaptcha("OTP_SEND", { mobile: formData.phone, email: formData.email, purpose: "REGISTER" })),
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.message);
@@ -101,13 +103,14 @@ export default function AuthSignupCard() {
     try {
       const res = await fetch("/api/auth/otp/verify", {
         method: "POST",
-        body: JSON.stringify({
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(await withRecaptcha("OTP_VERIFY", {
           mobile: formData.phone,
           code,
           purpose: "REGISTER",
           name: formData.name,
           email: formData.email,
-        }),
+        })),
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.message);
@@ -224,7 +227,8 @@ export default function AuthSignupCard() {
           onResend={async () => {
             await fetch("/api/auth/otp/send", {
               method: "POST",
-              body: JSON.stringify({ mobile: formData.phone, purpose: "REGISTER" }),
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(await withRecaptcha("OTP_SEND", { mobile: formData.phone, purpose: "REGISTER" })),
             });
           }}
           isLoading={loading}

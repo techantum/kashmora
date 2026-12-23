@@ -3,6 +3,7 @@ import { fail, ok } from "@/src/server/core/http/response"
 import { requireAuth } from "@/src/server/middleware/auth"
 import { createSupportTicketV2Schema } from "@/src/server/modules/commerce-extensions/support.validator"
 import { createSupportTicketV2, listUserTicketsV2 } from "@/src/server/modules/commerce-extensions/support.service"
+import { assertRecaptcha } from "@/src/server/modules/security/recaptcha"
 
 export async function GET(request: NextRequest) {
   const auth = requireAuth(request)
@@ -15,6 +16,11 @@ export async function POST(request: NextRequest) {
   const auth = requireAuth(request)
   if ("status" in auth) return auth
   const body = await request.json()
+  try {
+    await assertRecaptcha(body, "SUPPORT")
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : "Security check failed", 400)
+  }
   const parsed = createSupportTicketV2Schema.safeParse(body)
   if (!parsed.success) return fail("Validation failed", 422, parsed.error.flatten())
   try {

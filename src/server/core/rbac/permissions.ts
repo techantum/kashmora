@@ -39,6 +39,7 @@ export const permissionsByRole: Record<RoleKey, string[]> = {
     "tags.edit",
     "attributes.read",
     "attributes.create",
+    "attributes.update",
     "inventory.read",
     "inventory.update",
     "inventory.lots.read",

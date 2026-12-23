@@ -1,22 +1,49 @@
 import Link from "next/link"
 import { ShopHome } from "@/components/shop/ShopHome"
-import { getShopCategories, getShopReviews, getShopSections } from "@/src/server/modules/site/shop-content"
+import {
+  getNewArrivalIds,
+  getShopCategories,
+  getShopCombos,
+  getShopConcerns,
+  getShopIngredients,
+  getShopPage,
+  getShopReviews,
+  getShopSkinTypes,
+} from "@/src/server/modules/site/shop-content"
 import { listProducts, applyPromotionToProduct } from "@/src/server/modules/products/products.service"
 import { toStorefrontProduct } from "@/lib/storefront-products"
+import { resolveHomepage } from "@/lib/homepage"
 
 export default async function HomePage() {
-  const sections = await getShopSections("home")
-  if (!Object.keys(sections).length) {
-    return <div className="py-24 text-center"><Link className="underline" href="/products">Browse the catalog</Link></div>
+  const home = await getShopPage("home")
+  if (!Object.keys(home.sections).length) {
+    return <div className="ui-section text-center"><Link className="shop-cta shop-cta-now" href="/products">Shop Now</Link></div>
   }
 
-  const [categories, reviews, catalog] = await Promise.all([
+  const [categories, reviews, catalog, concerns, skinTypes, ingredients, combos, newArrivalIds] = await Promise.all([
     getShopCategories(),
-    sections.testimonials ? getShopReviews() : [],
+    getShopReviews(),
     listProducts(1, 100, "public"),
+    getShopConcerns(),
+    getShopSkinTypes(),
+    getShopIngredients(),
+    getShopCombos(),
+    getNewArrivalIds(),
   ])
   const products = catalog.items
     .filter(product => product.isActive !== false)
-    .map(product => toStorefrontProduct(applyPromotionToProduct(product)))
-  return <ShopHome sections={sections} categories={categories} reviews={reviews} products={products} />
+    .map(product => {
+      const mapped = toStorefrontProduct(applyPromotionToProduct(product))
+      return { ...mapped, isNewArrival: newArrivalIds.has(mapped.id) }
+    })
+  const blocks = resolveHomepage(home.sections, home.order, {
+    products,
+    categories,
+    concerns,
+    skinTypes,
+    ingredients,
+    combos,
+    reviews,
+  })
+  return <ShopHome blocks={blocks} products={products} socials={home.sections.socials} />
 }

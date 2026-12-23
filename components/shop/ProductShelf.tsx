@@ -8,6 +8,7 @@ import useEmblaCarousel from "embla-carousel-react"
 import { addToCart, getCartQuantity } from "@/lib/cart"
 import { getFavoriteSlugs, toggleFavoriteSlug } from "@/lib/favorites"
 import type { StorefrontProduct } from "@/lib/storefront-products"
+import { formatInr } from "@/lib/product-display"
 import type { ShopSection } from "@/lib/shop-content"
 import { toast } from "@/lib/toast"
 
@@ -40,12 +41,12 @@ function collection(products: StorefrontProduct[], source?: string) {
   }
 }
 
-export function ProductShelf({ section, products, compact = false }: {
-  section: ShopSection; products: StorefrontProduct[]; compact?: boolean
+export function ProductShelf({ section, products, compact = false, selected }: {
+  section: ShopSection; products: StorefrontProduct[]; compact?: boolean; selected?: StorefrontProduct[]
 }) {
   const router = useRouter()
   const [favorites, setFavorites] = useState<string[]>([])
-  const [selected, setSelected] = useState("")
+  const [selectedTab, setSelected] = useState("")
   useEffect(() => {
     const sync = () => setFavorites(getFavoriteSlugs())
     sync()
@@ -57,10 +58,10 @@ export function ProductShelf({ section, products, compact = false }: {
     }
   }, [])
 
-  const tabs = section.items.filter(t => t.title && t.source && collection(products, t.source).length)
-  const source = tabs.find(t => t.source === selected)?.source ?? tabs[0]?.source ?? section.source
-  const items = collection(products, source).slice(0, 15)
-  if (!items.length || (section.items.length && !tabs.length)) return null
+  const tabs = selected ? [] : section.items.filter(t => t.title && t.source && collection(products, t.source).length)
+  const source = tabs.find(t => t.source === selectedTab)?.source ?? tabs[0]?.source ?? section.source
+  const items = (selected ?? collection(products, source)).slice(0, section.limit ?? 15)
+  if (!items.length || (!selected && section.items.length && !tabs.length)) return null
 
   async function wishlist(slug: string) {
     if (!localStorage.getItem("storefront_access_token")) {
@@ -87,7 +88,7 @@ export function ProductShelf({ section, products, compact = false }: {
 
   return <section className={compact ? "shop-famous" : "shop-featured"}>
     <h2 className="shop-heading">{section.title}</h2>
-    {section.description && <p className="shop-intro">{section.description}</p>}
+    {(section.subtitle || section.description) && <p className="shop-intro">{section.subtitle || section.description}</p>}
     {tabs.length > 0 && <div className="shop-tabs" role="group" aria-label={section.title}>
       {tabs.map(tab => <button key={tab.source} aria-pressed={source === tab.source} onClick={() => setSelected(tab.source!)}>{tab.title}</button>)}
     </div>}
@@ -108,7 +109,7 @@ export function ProductShelf({ section, products, compact = false }: {
             </div>
           </div>
           <h3><Link href={url}>{p.name}</Link></h3>
-          <p>₹{price.toLocaleString("en-IN")}{sale && <del>₹{p.oldPrice.toLocaleString("en-IN")}</del>}</p>
+          <p>{formatInr(price)}{sale && <del>{formatInr(p.oldPrice)}</del>}</p>
         </article>
       })}
     </Rail>
